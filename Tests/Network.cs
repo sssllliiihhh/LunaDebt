@@ -24,6 +24,15 @@ static class Network {
  Thread.Sleep(350);Orbit o=null;
  for(int i=0;i<12;i++){o=Orbit.Read(Get(clients[3],6));if(o.Count==6&&o.team[1].x>.3f)break;}
  if(o.phase!=1||o.Count!=6||o.team[1].x<=.3f)throw new Exception("sync");
+ for(int i=0;i<11;i++){clients[0].Input(-.82f,.68f,-40);Thread.Sleep(100);}
+ clients[0].Input(0,0,0);clients[0].Send(3,new byte[]{0,20});
+ for(int i=0;i<38;i++){o=Orbit.Read(Get(clients[3],6));if(o.team[0].serial==1)break;}
+ if(o.team[0].table!=2||o.bank!=600+o.team[0].delta)throw new Exception("remote bet");
+ int paid=o.bank;
+ clients[4].Send(3,new byte[]{80,0});
+ for(int i=0;i<38;i++){o=Orbit.Read(Get(clients[2],6));if(o.bank==0)break;}
+ if(o.bank!=0||o.debt!=1250-paid)throw new Exception("shared payment");
+ Console.WriteLine("PASS remote slot bet and shared repayment");
  clients[0].Dispose();
  for(int i=0;i<12&&o.Leader==0;i++)o=Orbit.Read(Get(clients[3],6));
  if(o.Leader!=1)throw new Exception("leader");
@@ -31,3 +40,4 @@ static class Network {
  }finally{hub.stop=true;runner.Join();foreach(var w in clients)w?.Dispose();}
  }
 }
+

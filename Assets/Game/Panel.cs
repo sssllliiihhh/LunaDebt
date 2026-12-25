@@ -64,9 +64,10 @@ public partial class Club {
  if(Btn(width-185,72,171,miked?"МИКР. ВКЛ":pending?"ДОСТУП…":"МИКР. ВЫКЛ",miked?teal:tile,40)){if(miked||pending)Mute();else StartCoroutine(Unmute());}
  Text(width-185,114,171,25,"КОД  "+code,15);
  }
+ if(game.bonus>0&&game.collector>=0)Text(mid-220, 80,440,32,calls[game.collector]+"   •   БАТАРЕЯ   +35",16,gold);
  if(watch<0&&!atTable){
  int t=Orbit.Near(Me.x,Me.z);
- if(t>=0){if(Btn(width-258,421,230,Orbit.Names[t]+"   ›",teal,65))atTable=true;}
+ if(InReach){if(Btn(width-258,421,230,"ЗАБРАТЬ   +35",gold,65))Act(81);}else if(t>=0){if(Btn(width-258,421,230,Orbit.Names[t]+"   ›",teal,65))atTable=true;}
  else Text(mid-220,476,440,35,"Подойдите к столу или к реактору",16);
  float x=left<0?126:(origin.x-safe.x)/scale,y=left<0?407:270+(safe.center.y-origin.y)/scale;
  Disc(x,y,69,cream,.17f);Disc(x+pad.x*47,y-pad.y*47,27,teal,.84f);
@@ -76,13 +77,13 @@ public partial class Club {
  if(Btn(16,143+row++*43,148,"ВИД  /  "+calls[i],tile,38))watch=i;}
  Text(mid-10,260,20,20,"•",18,teal);
  }else Board(mid);
- if(flash>Time.time){
+ Reveal(mid,watch<0?Me:game.team[watch]);if(flash>Time.time){
  float f=(flash-Time.time)/1.35f;
  int hue=amount<0?pink:teal;
  for(int i=0;i<20;i++){
  float a=i*2.4f;float r=35+100*(1-f);
  Fill(mid+Mathf.Cos(a)*r,179+Mathf.Sin(a)*r*.6f,4,8,hue,f);}
- Text(mid-150,119+f*38,300,61,(amount>0?"+":"")+amount,37,hue);}
+ Text(mid-150,92+f*14,300,61,(amount>0?"+":"")+amount,37,hue);}
  }
  Texture2D circle;
  void Disc(float x,float y,float r,int c,float opacity){
@@ -94,7 +95,7 @@ public partial class Club {
  Vector2 a=GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(v.x,Screen.height-v.y,0));
  if(a.y<85||a.y>475)return;
  Fill(a.x-w/2,a.y-14,w,28,navy,.9f);Text(a.x-w/2,a.y-14,w,28,s,15,color);}
- for(int t=0;t<5;t++)Mark(new Vector3(Orbit.X[t],3,Orbit.Z[t]+(t==4?0:Orbit.Radius[t]*.76f-.07f)),Orbit.Names[t],t%2==0?pink:teal,138);
+ if(game.beacon>=0)Mark(BatteryLocation+Vector3.up,"БАТАРЕЯ +35",gold,139);for(int t=0;t<5;t++)Mark(new Vector3(Orbit.X[t],3,Orbit.Z[t]+(t==4?0:Orbit.Radius[t]*.76f-.07f)),Orbit.Names[t],t%2==0?pink:teal,138);
  for(int i=0;i<6;i++)if(actors[i].gameObject.activeSelf)Mark(actors[i].position+Vector3.up*2.15f,calls[i],colors[i],96);
  }
  void Board(float m){
@@ -128,3 +129,5 @@ public partial class Club {
 }
 }
 #endif
+
+

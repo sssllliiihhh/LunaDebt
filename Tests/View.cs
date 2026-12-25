@@ -20,7 +20,15 @@ class View {
  float u=((x-a.X)*c.Y-(y-a.Y)*c.X)/cross,v=((y-a.Y)*b.X-(x-a.X)*b.Y)/cross;
  if(u<0||v<0||u+v>1)continue;
  float z=a.Z+u*b.Z+v*c.Z;int i=y*W+x;
- if(z>depth[i]){depth[i]=z;colors[i]=face.rgb;}
+ if(z>depth[i]){depth[i]=z;colors[i]=face.rgb;
+ if(face.a.Y<.06f&&face.b.Y<.06f&&face.c.Y<.06f){
+ float wx=(x-480)/(450*z),wz=1/z-6,q=Math.Abs(wx);
+ float Glow(float ax,float az,float k)=>1/(1+((q-ax)*(q-ax)+(wz-az)*(wz-az))*k);
+ float glow=Glow(4,3,.42f)+.6f*Glow(6,-2,.6f);
+ float edge=.28f/(1+Math.Abs(MathF.Sqrt(q*q+wz*wz)-2.65f)*8);
+ int Channel(int shift,float factor,float rim)=>Math.Min(255,((face.rgb>>shift)&255)+(int)(255*(glow*factor*.55f+edge*rim)));
+ colors[i]=(Channel(16,wx<0?1:.01f,.05f)<<16)|(Channel(8,wx<0?.03f:.94f,.48f)<<8)|Channel(0,wx<0?.27f:.87f,.46f);
+ }}
  }}
  public static void Save(){
  var hall=new Hall();hall.Construct();
@@ -31,3 +39,4 @@ class View {
  Console.WriteLine("Hall triangles "+hall.faces.Count);
  }
 }
+

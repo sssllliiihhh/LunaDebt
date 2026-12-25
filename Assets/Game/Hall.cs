@@ -107,7 +107,7 @@ public class Hall {
  }else for(int i=-1;i<=1;i++){
  V a=p+P(i*.35f,1.1f,-.24f);
  if(t==1){Box(a,.26f,.03f,.41f,Ice,i*.2f);Box(a+U*.022f,.08f,.01f,.08f,Rose,.7f);}
- else {Box(a+U*.11f,.26f,.26f,.26f,Ice);Box(a+U*.25f,.07f,.023f,.07f,Ink);}
+ 
  }
  for(int i=0;i<9;i++)for(int k=0;k<1+i%4;k++)
  Ring(p+Dir(i*.37f)*r*.72f+U*(1.08f+.045f*k),.095f,0,.04f,k%2==0?c:Ice,12);
@@ -119,4 +119,5 @@ public class Hall {
  }
 }
 }
+
 

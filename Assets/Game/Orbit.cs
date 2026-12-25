@@ -14,6 +14,7 @@ public sealed class Orbit {
  public static readonly float[] Radius={1.8f,1.8f,1.25f,1.25f,1};
  public static readonly string[] Names={"РУЛЕТКА","БЛЭКДЖЕК","ОРБИТЫ","КОСТИ","РЕАКТОР"};
  public readonly Guest[] team=new Guest[6];
+ public int beacon=-1,collector=-1; public float bonus;
  public int bank=600,debt=1250,phase,flux,cell=0,round=1;
  public float seconds=240,shift=30,charge;
  readonly Random rng;
@@ -25,7 +26,7 @@ public sealed class Orbit {
  public void Start(int id,bool solo=false){
  if(id!=Leader||phase==1||(!solo&&Count<2))return;
  if(phase==2)round++;else round=1;
- bank=600;debt=1250+150*(round-1);seconds=240;charge=flux=cell=0;shift=30;phase=1;
+ beacon=rng.Next(4);collector=-1;bonus=0;bank=600;debt=1250+150*(round-1);seconds=240;charge=flux=cell=0;shift=30;phase=1;
  for(int i=0;i<6;i++)if(team[i]!=null)team[i]=new Guest(i);
  }
  public static float Dist(float x,float z,int t){x-=X[t];z-=Z[t];return (float)Math.Sqrt(x*x+z*z);}
@@ -41,8 +42,8 @@ public sealed class Orbit {
  }
  public void Tick(float dt){
  if(phase!=1)return;
- seconds-=dt;shift-=dt;charge=Math.Max(0,charge-dt);
- if(shift<=0){shift=30;flux=rng.Next(1,5);if(flux==3)seconds+=10;if(flux==4)bank+=60;}
+ bonus-=dt;seconds-=dt;shift-=dt;charge=Math.Max(0,charge-dt);
+ if(shift<=0){shift=30;beacon=rng.Next(4);flux=rng.Next(1,5);if(flux==3)seconds+=10;if(flux==4)bank+=60;}
  foreach(var g in team)if(g!=null){
  g.wait-=dt;g.gesture-=dt;
  if(g.stake>0&&((g.handTime-=dt)<=0||seconds<=0))Finish(g);
@@ -69,6 +70,12 @@ public sealed class Orbit {
  public void Action(int id,int choice,int bet){
  var g=team[id];if(phase!=1||g==null)return;
  if(choice>=90&&choice<=92){g.pose=choice-90;g.gesture=2;return;}
+ if(choice==81){
+ if(beacon<0)return;
+ float x=g.x-(beacon%2==0?-6:6),z=g.z-(beacon<2?-7:7);
+ if(x*x+z*z>3.24f)return;
+ bank+=35;collector=id;beacon=-1;bonus=3;return;
+ }
  if(choice==80){int n=Math.Min(bank,debt);bank-=n;debt-=n;if(debt==0)phase=2;return;}
  int t=Near(g.x,g.z);if(t<0||g.wait>0)return;
  if(g.stake>0){
@@ -98,16 +105,17 @@ public sealed class Orbit {
  }
  public byte[] Pack(){
  using(var m=new MemoryStream())using(var w=new BinaryWriter(m)){
- w.Write(bank);w.Write(debt);w.Write(phase);w.Write(flux);w.Write(cell);w.Write(round);w.Write(seconds);w.Write(shift);w.Write(charge);
+ w.Write(beacon);w.Write(collector);w.Write(bonus);w.Write(bank);w.Write(debt);w.Write(phase);w.Write(flux);w.Write(cell);w.Write(round);w.Write(seconds);w.Write(shift);w.Write(charge);
  foreach(var g in team){w.Write(g!=null);if(g==null)continue;
  w.Write(g.x);w.Write(g.z);w.Write(g.yaw);w.Write(g.gesture);w.Write(g.wait);w.Write(g.pose);w.Write(g.table);w.Write(g.delta);w.Write(g.serial);w.Write(g.stake);w.Write(g.result);w.Write(g.cards);w.Write(g.dealer);w.Write(g.handTime);}
  return m.ToArray();}
  }
  public static Orbit Read(byte[] b){
  using(var r=new BinaryReader(new MemoryStream(b))){
- var o=new Orbit{bank=r.ReadInt32(),debt=r.ReadInt32(),phase=r.ReadInt32(),flux=r.ReadInt32(),cell=r.ReadInt32(),round=r.ReadInt32(),seconds=r.ReadSingle(),shift=r.ReadSingle(),charge=r.ReadSingle()};
+ var o=new Orbit{beacon=r.ReadInt32(),collector=r.ReadInt32(),bonus=r.ReadSingle(),bank=r.ReadInt32(),debt=r.ReadInt32(),phase=r.ReadInt32(),flux=r.ReadInt32(),cell=r.ReadInt32(),round=r.ReadInt32(),seconds=r.ReadSingle(),shift=r.ReadSingle(),charge=r.ReadSingle()};
  for(int i=0;i<6;i++)if(r.ReadBoolean())o.team[i]=new Guest(i){x=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),gesture=r.ReadSingle(),wait=r.ReadSingle(),pose=r.ReadInt32(),table=r.ReadInt32(),delta=r.ReadInt32(),serial=r.ReadInt32(),stake=r.ReadInt32(),result=r.ReadString(),cards=r.ReadString(),dealer=r.ReadString(),handTime=r.ReadSingle()};
  return o;}
  }
 }
 }
+

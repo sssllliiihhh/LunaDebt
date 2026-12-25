@@ -69,7 +69,7 @@ public partial class Club : MonoBehaviour {
  velvet=new Material(Resources.Load<Shader>("Velvet"));
  var h=new Hall();h.Construct();MeshObject("Night terminal",h);
  for(int i=0;i<6;i++)BuildGuest(i);
- SetupAudio();LobbyCamera();
+ SetupShow();SetupAudio();LobbyCamera();
  }
  void LobbyCamera(){
  cam.transform.position=new Vector3(0,1.63f,-5.6f);
@@ -118,7 +118,8 @@ public partial class Club : MonoBehaviour {
  }
  void Turn(Vector2 delta){yaw=(yaw+delta.x)%360;pitch=Mathf.Clamp(pitch-delta.y,-58,72);}
  void Update(){
- Network();if(menu){LobbyCamera();return;}
+  if(Input.GetKeyDown(KeyCode.F9))ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath,"Luna-"+System.DateTime.Now.ToString("yyyyMMdd-HHmmss")+".png"));
+ AnimateShow();Network();if(menu){LobbyCamera();return;}
  if(wire==null)game.Tick(Time.deltaTime);
  if(Me==null)return;
  if(game.phase!=1){
@@ -146,7 +147,7 @@ public partial class Club : MonoBehaviour {
  var g=game.team[i];var a=actors[i];bool visible=g!=null&&i!=seat&&i!=watch;
  if(a.gameObject.activeSelf!=visible)a.gameObject.SetActive(visible);
  if(g==null)continue;
- if(seen[i]!=g.serial){seen[i]=g.serial;if(g.serial>0)Feedback(g,i);}
+ if(seen[i]!=g.serial){seen[i]=g.serial;if(g.serial>0&&g.wait>0){if(g.table>=0&&g.table<4)spin[g.table]=1.4f;Feedback(g,i);}}
  if(!visible)continue;
  Vector3 target=new Vector3(g.x,0,g.z);
  float speed=Mathf.Clamp01((target-a.position).magnitude*6);walk[i]+=Time.deltaTime*speed*11;
@@ -163,3 +164,5 @@ public partial class Club : MonoBehaviour {
 }
 }
 #endif
+
+
