@@ -3,16 +3,74 @@ using Luna;
 
 class Check
 {
-    static void Is(bool b)
+    static void Is(bool b, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
         if (!b)
-            throw new Exception("check failed");
+            throw new Exception("Failed assertion in Tests/Program.cs at line " + line);
     }
 
-    static void Main()
+    static int Main()
+    {
+        try
+        {
+            Run();
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return 1;
+        }
+    }
+
+    static void SharedRound()
+    {
+        var room = new Orbit(33);
+        room.Add();
+        room.Add();
+        room.Start(0);
+        room.task = 2;
+        room.Action(0, 80, 0);
+        Is(room.debt == 1250 && room.bank == 600);
+        room.team[0].z = -8;
+        room.Action(0, 82, 0);
+        Is(room.tickets == 1 && room.shields == 1);
+        foreach (Guest guest in room.team)
+        {
+            if (guest == null) continue;
+            guest.x = Orbit.X[2];
+            guest.z = Orbit.Z[2] - 2;
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            int start = room.bank;
+            room.Action(0, 0, 20);
+            Play spin = room.tables[2];
+            room.Action(1, 0, 100);
+            Is(spin.owner == 0 && room.bank == start - 20 && room.tables[2] == spin);
+            room.Tick(spin.duration - .1f);
+            Is(room.bank == start - 20);
+            room.Tick(.2f);
+            Is(room.bank == start - 20 + spin.gross);
+            room.Tick(.5f);
+            Is(room.bank == start - 20 + spin.gross && !spin.Busy);
+        }
+        Is(room.tickets == 3 && room.progress == 3);
+        room.team[0].x = Orbit.X[1];
+        room.team[0].z = Orbit.Z[1] - 2;
+        room.Action(0, 0, 20);
+        room.Leave(0);
+        room.Tick(10);
+        Is(!room.tables[1].Busy);
+        Is(new System.Collections.Generic.HashSet<int>(Props.Wheel).Count == 37);
+        Console.WriteLine("PASS table lock, delayed payout, contract, lift and disconnect");
+    }
+
+    static void Run()
     {
         View.Save();
         Network.Test();
+        SharedRound();
         var o = new Orbit(77);
         o.Add();
         o.Start(0);
@@ -29,14 +87,35 @@ class Check
             g.z = Orbit.Z[t] - 2;
             for (int i = 0; i < 1000; i++)
             {
+                o.shift = o.seconds = 300;
                 o.bank = 600;
                 g.wait = o.charge = 0;
                 int before = g.serial;
                 o.Action(0, t == 3 ? i % 3 : 0, 20);
+                if (t < 4)
+                {
+                    var play = o.tables[t];
+                    Is(play.Moving && o.bank == 580);
+                    var copy = Orbit.Read(o.Pack()).tables[t];
+                    Is(copy.a == play.a && copy.b == play.b && copy.c == play.c && copy.cards == play.cards && copy.turn == play.turn);
+                    o.shift = 300;
+                    o.seconds = 300;
+                    o.Tick(play.duration + .01f);
+                }
+
                 if (g.stake > 0)
+                {
                     o.Action(0, i % 2 + 1, 0);
+                    o.Tick(o.tables[1].duration + .01f);
+                }
+
                 if (g.stake > 0)
+                {
                     o.Action(0, 2, 0);
+                    o.Tick(o.tables[1].duration + .01f);
+                }
+
+                o.Tick(.5f);
                 Is(g.serial == before + 1 && o.bank == 600 + g.delta && g.stake == 0);
                 Is(Orbit.Read(o.Pack()).team[0].result == g.result);
             }
@@ -54,6 +133,7 @@ class Check
         Is(o.phase == 3);
         o.Start(0);
         o.bank = 1250;
+        o.team[1].z = -8;
         o.Action(1, 80, 0);
         Is(o.phase == 2);
         Console.WriteLine("PASS 5000 rounds, snapshots, deadline and debt");

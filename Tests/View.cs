@@ -77,4 +77,3 @@ class View
         Console.WriteLine("Hall triangles " + hall.faces.Count);
     }
 }
-

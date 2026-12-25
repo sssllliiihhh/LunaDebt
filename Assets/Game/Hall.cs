@@ -100,6 +100,19 @@ namespace Luna
             }
 
             Box(P(0, 3, -10), 18, 8, .25f, Ink);
+            Box(P(0, 1.8f, -9.78f), 4.1f, 3.65f, .25f, Gold);
+            Box(P(0, 1.72f, -9.61f), 3.88f, 3.44f, .17f, Dark);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Box(P(k * .89f, 1.58f, -9.49f), 1.72f, 3.15f, .13f, 0x483355);
+                Box(P(k * .078f, 1.58f, -9.41f), .042f, 3.1f, .04f, Mint);
+                Box(P(k * 1.63f, 1.42f, -9.36f), .33f, .77f, .15f, Ink);
+                for (int j = -1; j <= 1; j++)
+                    Box(P(k * 1.63f, 1.42f + j * .2f, -9.27f), .19f, .12f, .05f, j == 0 ? Rose : Gold);
+            }
+
+            Box(P(0, .027f, -8.18f), 3.89f, .04f, 2.51f, Ink);
+            Box(P(0, .053f, -6.94f), 3.89f, .02f, .07f, Mint);
             Box(P(0, 7, 0), 18, .2f, 20, Ink);
             Box(P(0, .34f, 9.7f), 18, .68f, .3f, Dark);
             Box(P(0, .7f, 9.7f), 18, .035f, .35f, Mint);
@@ -154,23 +167,29 @@ namespace Luna
             Ring(p + U * .21f, r * .59f, 0, .04f, c);
             if (t == 2)
             {
-                for (int j = -1; j <= 1; j++)
+                Box(p + U * 1.21f, 1.73f, 2.32f, .82f, 0x591a42);
+                Box(p + U * 1.6f, 1.63f, 1.15f, .87f, Gold);
+                Box(p + U * 1.6f, 1.52f, 1.04f, .91f, Ink);
+                Box(p + P(0, 1, -.44f), 1.79f, .19f, .58f, Dark);
+                Box(p + P(0, 1.11f, -.59f), .61f, .07f, .19f, Rose);
+                for (int i = -1; i <= 1; i++)
                 {
-                    V a = p + P(j * .68f, 0, 0);
-                    Box(a + U * 1.15f, .65f, 2.13f, .68f, 0x53204a);
-                    Box(a + U * 1.46f, .58f, .88f, .72f, Gold);
-                    Box(a + U * 1.46f, .54f, .79f, .74f, Ink);
-                    Box(a + U * .93f, .65f, .16f, 1, Dark);
-                    Box(a + P(0, 1.03f, -.43f), .34f, .055f, .1f, Rose);
-                    for (int k = -1; k <= 1; k++)
-                    {
-                        Box(a + P(k * .17f, 1.46f, -.381f), .145f, .4f, .025f, Ice);
-                        Halo(a + P(k * .17f, 1.46f, -.401f), .063f, .045f, k == j ? Blue : Rose, 12);
-                    }
-
-                    Halo(a + P(0, 2.1f, -.36f), .285f, .27f, Gold);
-                    Halo(a + P(0, 2.1f, -.38f), .24f, .21f, Rose);
+                    V a = p + P(i * .405f, 1.6f, -.63f);
+                    Box(a + P(.199f, 0, 0), .033f, .81f, .28f, Gold);
+                    Box(a - P(.199f, 0, 0), .033f, .81f, .28f, Gold);
                 }
+
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    Box(p + P(0, 1.6f + .342f * k, -.68f), 1.25f, .136f, .24f, Dark);
+                    Box(p + P(0, 1.6f + .277f * k, -.805f), 1.26f, .016f, .02f, Mint);
+                    for (int i = 0; i < 7; i++)
+                        Box(p + P(.695f * k, 1.22f + i * .126f, -.47f), .06f, .06f, .04f, Gold);
+                    Box(p + P(.66f * k, 1.6f, -.79f), .13f, .036f, .06f, Rose);
+                }
+
+                Halo(p + P(0, 2.27f, -.44f), .274f, .055f, Gold);
+                Halo(p + P(0, 2.27f, -.46f), .17f, .099f, Mint, 6);
             }
             else if (t == 4)
             {
@@ -187,25 +206,23 @@ namespace Luna
                 Ring(p + U * 1.065f, r * .84f, 0, .01f, t == 0 ? 0x68193f : 0x115258);
                 if (t == 0)
                 {
-                    Ring(p + U * 1.08f, .88f, 0, .06f, Gold);
-                    Ring(p + U * 1.15f, .81f, .43f, 0, Rose, 36, Ink);
+                    Ring(p + U * 1.08f, 1.035f, 0, .06f, Gold);
                     Ring(p + U * 1.15f, .42f, 0, .03f, Dark);
                     Ring(p + U * 1.18f, .1f, 0, .28f, Gold);
                 }
+                else if (t == 1)
+                {
+                    Ring(p + U * 1.078f, 1.14f, 1.121f, 0, Gold, 80);
+                    Ring(p + U * 1.078f, 1.09f, 1.084f, 0, Mint, 80);
+                    Box(p + P(.843f, 1.147f, .39f), .38f, .142f, .51f, 0xe5c39d);
+                    Box(p + P(.843f, 1.223f, .39f), .33f, .014f, .47f, 0x44205c);
+                    Ring(p + P(.843f, 1.233f, .39f), .102f, .084f, 0, Gold, 6);
+                }
                 else
-                    for (int i = -1; i <= 1; i++)
-                    {
-                        V a = p + P(i * .35f, 1.1f, -.24f);
-                        if (t == 1)
-                        {
-                            Box(a, .26f, .03f, .41f, Ice, i * .2f);
-                            Box(a + U * .022f, .08f, .01f, .08f, Rose, .7f);
-                        }
-                    }
-
+                    Ring(p + U * 1.078f, .824f, .799f, 0, Gold);
                 for (int i = 0; i < 9; i++)
                     for (int k = 0; k < 1 + i % 4; k++)
-                        Ring(p + Dir(i * .37f) * r * .72f + U * (1.08f + .045f * k), .095f, 0, .04f, k % 2 == 0 ? c : Ice, 12);
+                        Ring(p + Dir(.42f + i * .285f) * r * .754f + U * (1.08f + .045f * k), .095f, 0, .04f, k % 2 == 0 ? c : Ice, 12);
             }
 
             if (t == 4)

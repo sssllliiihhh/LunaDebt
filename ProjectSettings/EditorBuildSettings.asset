@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Terminal.unity
+    guid: 7d755e0415217734eacca7290c59a35c
   m_configObjects: {}

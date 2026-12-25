@@ -73,18 +73,22 @@ static class Network
 
             clients[0].Input(0, 0, 0);
             clients[0].Send(3, new byte[] { 0, 20 });
-            for (int i = 0; i < 38; i++)
+            for (int i = 0; i < 85; i++)
             {
                 o = Orbit.Read(Get(clients[3], 6));
-                if (o.team[0].serial == 1)
+                if (o.team[0].serial == 1 && o.tables[2].Moving)
                     break;
             }
 
+            if (o.tables[2].owner != 0 || o.bank != 580)
+                throw new Exception("in-flight state");
+            for (int i = 0; i < 50 && o.tables[2].Moving; i++)
+                o = Orbit.Read(Get(clients[3], 6));
             if (o.team[0].table != 2 || o.bank != 600 + o.team[0].delta)
                 throw new Exception("remote bet");
             int paid = o.bank;
             clients[4].Send(3, new byte[] { 80, 0 });
-            for (int i = 0; i < 38; i++)
+            for (int i = 0; i < 85; i++)
             {
                 o = Orbit.Read(Get(clients[2], 6));
                 if (o.bank == 0)

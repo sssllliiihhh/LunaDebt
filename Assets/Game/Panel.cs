@@ -113,7 +113,7 @@ namespace Luna
             {
                 Panel(mid - 250, 72, 500, 398);
                 Text(mid - 240, 94, 480, 58, game.phase == 0 ? "КОД   " + code : game.phase == 2 ? "ДОЛГ ЗАКРЫТ" : "СМЕНА ОКОНЧЕНА", 34, game.phase == 3 ? pink : teal);
-                Text(mid - 235, 151, 470, 32, game.phase == 0 ? "Один банк на всех   /   4 минуты" : "Остаток долга   " + game.debt + "     Банк   " + game.bank, 18);
+                Text(mid - 235, 151, 470, 32, game.phase == 0 ? "Один банк на всех   /   5 минут" : "Остаток долга   " + game.debt + "     Банк   " + game.bank, 18);
                 for (int i = 0; i < 6; i++)
                     if (game.team[i] != null)
                         Text(mid - 210 + i % 3 * 140, 204 + i / 3 * 44, 140, 44, calls[i] + (seat == i ? " •" : ""), 17, colors[i]);
@@ -129,7 +129,8 @@ namespace Luna
                 return;
             }
 
-            Markers();
+            if (!atTable && watch < 0)
+                Markers();
             int sec = Mathf.Max(0, Mathf.CeilToInt(game.seconds));
             Panel(14, 12, 330, 66, teal);
             Text(20, 17, 148, 22, "ОБЩИЙ БАНК", 12, muted);
@@ -140,8 +141,9 @@ namespace Luna
             Text(mid - 92, 14, 184, 37, (sec / 60) + ":" + (sec % 60).ToString("00"), 26, sec < 40 ? pink : cream);
             Text(mid - 94, 51, 188, 22, events[game.flux], 14, muted);
             Fill(mid - 94, 75, 188 * Mathf.Clamp01(game.shift / 30), 3, teal);
-            if (Btn(width - 185, 15, 112, "ВЗНОС", gold))
-                Act(80);
+            Panel(width - 259, 12, 184, 56, gold);
+            Text(width - 258, 16, 182, 25, "ЭТАЖ " + game.round + "   •   БИЛЕТЫ " + game.tickets, 14, gold);
+            Text(width - 258, 39, 182, 25, "ЗАЩИТА  ×" + game.shields, 13, teal);
             if (Btn(width - 65, 15, 51, "×"))
             {
                 Exit();
@@ -166,7 +168,18 @@ namespace Luna
             if (watch < 0 && !atTable)
             {
                 int t = Orbit.Near(Me.x, Me.z);
-                if (InReach)
+                if (t < 0 && !InReach && !Orbit.AtLift(Me))
+                    Fill(mid - 232, 475, 464, 38, navy, .9f);
+                if (Orbit.AtLift(Me))
+                {
+                    if (Btn(mid - 216, 445, 202, "ЩИТ  /  2 БИЛ."))
+                        Act(82);
+                    if (Btn(mid + 4, 445, 202, "+18 С  /  2 БИЛ."))
+                        Act(83);
+                    if (Btn(width - 242, 339, 222, "ВНЕСТИ   " + Mathf.Min(game.bank, game.debt), gold, 60))
+                        Act(80);
+                }
+                else if (InReach)
                 {
                     if (Btn(width - 258, 421, 230, "ЗАБРАТЬ   +35", gold, 65))
                         Act(81);
@@ -177,7 +190,7 @@ namespace Luna
                         atTable = true;
                 }
                 else
-                    Text(mid - 220, 476, 440, 35, "Подойдите к столу или к реактору", 16);
+                    Text(mid - 250, 476, 500, 35, game.bank >= game.debt ? "Вернитесь к лифту и внесите долг" : game.progress >= 3 ? "Контракт выполнен   •   +2 билета" : "Контракт   /   " + Orbit.Names[game.task] + "   " + game.progress + " из 3    +2 билета", 16, gold);
                 float x = left < 0 ? 126 : (origin.x - safe.x) / scale, y = left < 0 ? 407 : 270 + (safe.center.y - origin.y) / scale;
                 Disc(x, y, 69, cream, .17f);
                 Disc(x + pad.x * 47, y - pad.y * 47, 27, teal, .84f);
@@ -196,19 +209,18 @@ namespace Luna
             }
             else
                 Board(mid);
-            Reveal(mid, watch < 0 ? Me : game.team[watch]);
             if (flash > Time.time)
             {
                 float f = (flash - Time.time) / 1.35f;
                 int hue = amount < 0 ? pink : teal;
-                for (int i = 0; i < 20; i++)
+                for (int i = 0; i < (amount == 0 ? 0 : 20); i++)
                 {
                     float a = i * 2.4f;
                     float r = 35 + 100 * (1 - f);
                     Fill(mid + Mathf.Cos(a) * r, 179 + Mathf.Sin(a) * r * .6f, 4, 8, hue, f);
                 }
 
-                Text(mid - 150, 92 + f * 14, 300, 61, (amount > 0 ? "+" : "") + amount, 37, hue);
+                Text(mid - 150, 80 + f * 12, 300, 45, amount == 0 ? "ВОЗВРАТ" : (amount > 0 ? "+" : "") + amount, 27, hue);
             }
         }
 
@@ -245,6 +257,7 @@ namespace Luna
                 Text(a.x - w / 2, a.y - 14, w, 28, s, 15, color);
             }
 
+            Mark(new Vector3(0, 2.65f, -9.25f), "ЛИФТ   /   КАССА", gold, 172);
             if (game.beacon >= 0)
                 Mark(BatteryLocation + Vector3.up, "БАТАРЕЯ +35", gold, 139);
             for (int t = 0; t < 5; t++)
@@ -254,6 +267,49 @@ namespace Luna
                     Mark(actors[i].position + Vector3.up * 2.15f, calls[i], colors[i], 96);
         }
 
+        readonly Transform[] chips = new Transform[3];
+        readonly int[] bets =
+        {
+            20,
+            50,
+            100
+        };
+        readonly int[] chipColors =
+        {
+            0x268eab,
+            0xbf305b,
+            0x7540bb
+        };
+        void SetControls(int t, bool active)
+        {
+            bool show = active && t >= 0 && t < 4 && !game.tables[t].Busy && Me.stake == 0;
+            for (int i = 0; i < 3; i++)
+            {
+                if (!show)
+                {
+                    if (chips[i] != null)
+                        chips[i].gameObject.SetActive(false);
+                    continue;
+                }
+
+                if (chips[i] == null)
+                {
+                    var h = new Hall();
+                    h.Ring(System.Numerics.Vector3.Zero, .16f, 0, .043f, chipColors[i], 32, Hall.Ice);
+                    h.Ring(Hall.U * .044f, .137f, 0, .005f, chipColors[i], 36);
+                    h.Ring(Hall.U * .05f, .12f, .115f, 0, Hall.Gold, 36);
+                    chips[i] = MeshObject("Stake " + bets[i], h);
+                }
+
+                var chip = chips[i];
+                chip.gameObject.SetActive(true);
+                float k = t == 2 ? .465f : t == 3 ? .8f : t == 0 ? 1.05f : .96f;
+                chip.position = Centre(t) + (t == 2 ? new Vector3(-.823f, .595f - i * .20f, -.81f) : new Vector3((t == 0 ? -1.235f : t == 1 ? -1.03f : -.866f), .044f, (.275f - i * .395f) * k));
+                chip.rotation = t == 2 ? Quaternion.Euler(-90, 0, 0) : Quaternion.identity;
+                chip.localScale = Vector3.one * k * (stake == bets[i] ? 1.16f : .94f);
+            }
+        }
+
         void Board(float m)
         {
             bool viewing = watch >= 0;
@@ -261,83 +317,165 @@ namespace Luna
             if (g == null)
                 return;
             int t = Orbit.Near(g.x, g.z);
-            Panel(m - 340, 295, 680, 233, viewing ? gold : teal);
-            Text(m - 313, 307, 420, 32, (viewing ? calls[watch] + "    /    " : "") + (t >= 0 ? Orbit.Names[t] : "В ЗАЛЕ"), 19, gold, true);
-            if (Btn(m + 188, 304, 138, viewing ? "НАЗАД" : "ОТОЙТИ", tile, 40))
+            if (Btn(width - 162, 471, 147, viewing ? "НАЗАД" : "ОТОЙТИ", tile, 48))
             {
                 atTable = false;
                 watch = -1;
                 return;
             }
 
-            string msg = g.stake > 0 ? "Вы   " + g.cards + " (" + Orbit.Score(g.cards) + ")     Дилер   " + g.dealer + " ?     " + Mathf.CeilToInt(g.handTime) + " с" : g.table == t && g.serial > 0 ? g.result + "     " + (g.delta > 0 ? "+" : "") + g.delta : "";
+            if (t < 0)
+                return;
+            string title = (viewing ? calls[watch] + "   /   " : "") + Orbit.Names[t];
+            Fill(14, 83, t == 1 ? 340 : 177, 54, navy, .88f);
+            Text(23, 83, 326, 29, title, 16, gold, true);
             if (t == 4)
-                msg = game.charge > 0 ? "Зарядка   " + Mathf.CeilToInt(game.charge) + " с" : "Соберите энергию для банка";
-            Text(m - 313, 347, 626, 44, msg, 22);
-            if (viewing || t < 0)
-                return;
-            if (g.wait > 0)
             {
-                Text(m - 280, 423, 560, 51, "Расчёт…", 16, muted);
+                if (game.charge > 0)
+                    Text(m - 210, 465, 420, 48, "Зарядка   " + Mathf.CeilToInt(game.charge) + " с", 18);
+                else if (!viewing && Btn(m - 160, 466, 320, "ЗАБРАТЬ   +75", teal))
+                    Act(0);
                 return;
+            }
+
+            var p = game.tables[t];
+            if (p.owner >= 0)
+            {
+                string owner = p.owner < 6 ? calls[p.owner] : "ГОСТЬ";
+                string status = owner + "  •  " + p.bet;
+                if (!p.Moving)
+                {
+                    if (t == 1)
+                        status += "    Вы  " + Orbit.Score(p.cards) + "   /   Дилер  " + Orbit.Score(p.dealer);
+                    if (p.gross >= 0)
+                        status += "    " + (p.gross > p.bet ? "+" : "") + (p.gross - p.bet);
+                }
+
+                Text(23, 108, 320, 27, status, 14, cream, true);
+            }
+
+            if (viewing || p.Moving)
+                return;
+            // Map a tap on the actual table plane into its local coordinates.
+            var ev = Event.current;
+            if (ev.type == EventType.MouseDown && ev.button == 0 && ev.mousePosition.y > 140 && ev.mousePosition.y < 445)
+            {
+                var px = GUI.matrix.MultiplyPoint3x4(ev.mousePosition);
+                Ray ray = cam.ScreenPointToRay(new Vector3(px.x, Screen.height - px.y, 0));
+                float height = t == 0 ? 1.16f : t == 1 ? 1.22f : 1.25f;
+                if (new Plane(Vector3.up, new Vector3(0, height, 0)).Raycast(ray, out float reach))
+                {
+                    Vector3 local = ray.GetPoint(reach) - Centre(t);
+                    if (t == 1 && Mathf.Abs(local.x - .843f) < .21f && Mathf.Abs(local.z - .39f) < .27f && (g.stake > 0 || (!p.Busy && game.bank >= stake)))
+                    {
+                        Act(g.stake > 0 ? 1 : 0);
+                        ev.Use();
+                        return;
+                    }
+
+                    if (t == 0 && !p.Busy)
+                    {
+                        Vector3 d = rotor.InverseTransformDirection(local);
+                        float radius = new Vector2(d.x, d.z).magnitude;
+                        if (radius >= .45f && radius <= 1)
+                        {
+                            int pocket = Mathf.RoundToInt(Mathf.Atan2(d.x, -d.z) * 37 / (2 * Mathf.PI));
+                            number = Props.Wheel[(pocket + 37) % 37];
+                            AudioSource.PlayClipAtPoint(click, rotor.position);
+                            ev.Use();
+                            return;
+                        }
+                    }
+                }
             }
 
             if (g.stake > 0)
             {
                 if (t != 1)
                 {
-                    Text(m - 275, 409, 550, 45, "Закончите раздачу за столом блэкджека");
+                    Text(m - 240, 460, 480, 40, "Вернитесь к раздаче блэкджека");
                     return;
                 }
 
-                if (Btn(m - 283, 424, 275, "ЕЩЁ", teal))
+                if (Btn(m - 248, 464, 191, "ЕЩЁ", teal, 52))
                     Act(1);
-                if (Btn(m + 8, 424, 275, "ХВАТИТ", gold))
+                Text(m - 55, 464, 110, 52, Mathf.CeilToInt(g.handTime) + " с", 19);
+                if (Btn(m + 57, 464, 191, "ХВАТИТ", gold, 52))
                     Act(2);
                 return;
             }
 
-            if (t == 4)
-            {
-                if (game.charge <= 0 && Btn(m - 170, 435, 340, "ЗАБРАТЬ   +75", teal))
-                    Act(0);
+            if (p.Busy)
                 return;
+            for (int i = 0; i < 3; i++)
+            {
+                if (chips[i] == null || !chips[i].gameObject.activeSelf)
+                    continue;
+                var screen = cam.WorldToScreenPoint(chips[i].position + chips[i].up * .05f);
+                if (screen.z <= 0)
+                    continue;
+                var v = GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(screen.x, Screen.height - screen.y, 0));
+                Text(v.x - 37, v.y - 21, 74, 42, bets[i].ToString(), 18, bets[i] == stake ? gold : cream);
+                if (GUI.Button(new Rect(v.x - 35, v.y - 26, 70, 52), GUIContent.none, GUIStyle.none))
+                {
+                    stake = bets[i];
+                    AudioSource.PlayClipAtPoint(click, chips[i].position);
+                }
             }
 
-            for (int k = 0; k < 3; k++)
-            {
-                int v = k == 0 ? 20 : k == 1 ? 50 : 100;
-                if (Btn(m - 310 + k * 100, 393, 91, v.ToString(), v == stake ? gold : tile, 42))
-                    stake = v;
-            }
-
-            if (t == 0)
-            {
-                if (Btn(m + 21, 393, 64, "−", tile, 42))
-                    number = (number + 36) % 37;
-                Text(m + 87, 393, 142, 42, "№  " + number, 20);
-                if (Btn(m + 235, 393, 75, "+", tile, 42))
-                    number = (number + 1) % 37;
-            }
-            else
-                Text(m, 393, 310, 42, t == 1 ? "Туз = 1 или 11  •  21 платит 3:2" : t == 2 ? "Три одинаковых   ×12" : "Семь   ×6", 15, muted);
             if (game.bank < stake)
             {
-                Text(m - 300, 452, 600, 46, "Не хватает фишек. Проверьте реактор", 17, pink);
+                Text(m - 285, 462, 570, 55, "Не хватает фишек. Проверьте реактор", 17, pink);
                 return;
             }
 
             if (t == 0 || t == 3)
             {
-                if (Btn(m - 310, 451, 200, t == 0 ? "КРАСНОЕ" : "МЕНЬШЕ 7", pink))
+                if (t == 3)
+                {
+                    for (int j = 0; j < 2; j++)
+                    {
+                        var pixel = cam.WorldToScreenPoint(dice[j].position);
+                        var point = GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(pixel.x, Screen.height - pixel.y, 0));
+                        if (GUI.Button(new Rect(point.x - 51, point.y - 49, 102, 98), GUIContent.none, GUIStyle.none))
+                        {
+                            Act(j);
+                            return;
+                        }
+                    }
+
+                    Text(m - 232, 404, 464, 42, "Левый кубик  < 7     •     Правый  > 7", 15, cream);
+                }
+
+                if (Btn(m - 290, 464, 177, t == 0 ? "КРАСНОЕ" : "МЕНЬШЕ 7", pink, 53))
                     Act(0);
-                if (Btn(m - 100, 451, 200, t == 0 ? "ЧЁРНОЕ" : "БОЛЬШЕ 7"))
+                if (Btn(m - 102, 464, 177, t == 0 ? "ЧЁРНОЕ" : "БОЛЬШЕ 7", tile, 53))
                     Act(1);
-                if (Btn(m + 110, 451, 200, t == 0 ? "№ " + number + "   ×36" : "РОВНО 7", teal))
+                if (Btn(m + 86, 464, 178, t == 0 ? "№ " + number + "   ×36" : "РОВНО 7", teal, 53))
                     Act(t == 0 ? number + 2 : 2);
+                if (t == 0)
+                {
+                    if (Btn(m + 242, 222, 63, "+", tile))
+                        number = (number + 1) % 37;
+                    Text(m + 242, 268, 63, 41, number.ToString(), 22, gold);
+                    if (Btn(m + 242, 309, 63, "−", tile))
+                        number = (number + 36) % 37;
+                }
             }
-            else if (Btn(m - 310, 451, 620, t == 1 ? "РАЗДАТЬ" : "КРУТИТЬ", teal))
-                Act(0);
+            else
+            {
+                if (Btn(m - 153, 464, 306, (t == 1 ? "РАЗДАТЬ" : "КРУТИТЬ") + "   /   " + stake, teal, 53))
+                    Act(0);
+                if (t == 2)
+                {
+                    var lever = cam.WorldToScreenPoint(Centre(2) + new Vector3(0, .06f, -.59f));
+                    var v = GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(lever.x, Screen.height - lever.y, 0));
+                    if (GUI.Button(new Rect(m - 188, 163, 376, 208), GUIContent.none, GUIStyle.none))
+                        Act(0);
+                    if (v.y < 439 && GUI.Button(new Rect(v.x - 107, v.y - 25, 214, 50), GUIContent.none, GUIStyle.none))
+                        Act(0);
+                }
+            }
         }
     }
 }

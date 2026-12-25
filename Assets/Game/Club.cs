@@ -166,6 +166,7 @@ namespace Luna
 
         void Exit(string reason = "")
         {
+            SetControls(-1, false);
             Mute();
             wire?.Dispose();
             wire = null;
@@ -287,10 +288,11 @@ namespace Luna
         {
             if (Input.GetKeyDown(KeyCode.F9))
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "Luna-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"));
-            AnimateShow();
             Network();
+            AnimateShow();
             if (menu)
             {
+                cam.fieldOfView = 65;
                 LobbyCamera();
                 return;
             }
@@ -302,6 +304,8 @@ namespace Luna
             if (game.phase != 1)
             {
                 playing = false;
+                SetControls(-1, false);
+                cam.fieldOfView = 65;
                 Mute();
                 LobbyCamera();
                 if (wire != null && (sendIn -= Time.deltaTime) < 0)
@@ -345,20 +349,50 @@ namespace Luna
                 atTable = !atTable;
             var focus = watch < 0 ? Me : game.team[watch];
             float blend = 1 - Mathf.Exp(-19 * Time.deltaTime);
-            eye = Vector3.Lerp(eye, new Vector3(focus.x, 1.65f, focus.z), blend);
-            cam.transform.position = eye;
             int near = Orbit.Near(focus.x, focus.z);
             if (atTable && near < 0)
                 atTable = false;
-            var rot = Quaternion.Euler(pitch, watch < 0 ? yaw : focus.yaw, 0);
-            if ((atTable || watch >= 0) && near >= 0)
-                rot = Quaternion.LookRotation(new Vector3(Orbit.X[near], 1.07f, Orbit.Z[near]) - eye);
-            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, rot, blend);
+            bool close = (atTable || watch >= 0) && near >= 0;
+            Vector3 destination = new Vector3(focus.x, 1.65f, focus.z);
+            Quaternion rot = Quaternion.Euler(pitch, watch < 0 ? yaw : focus.yaw, 0);
+            float fov = 65;
+            if (close)
+            {
+                var target = Centre(near);
+                if (near == 2)
+                {
+                    target += new Vector3(0, .44f, -.57f);
+                    destination = target + new Vector3(0, .14f, -1.32f);
+                    fov = 48;
+                }
+                else if (near == 4)
+                {
+                    target.y = 1.54f;
+                    destination = target + new Vector3(0, .2f, -2.34f);
+                }
+                else
+                {
+                    destination = target + (near == 0 ? new Vector3(0, 2.46f, -1.52f) : near == 1 ? new Vector3(0, 1.93f, -1.3f) : new Vector3(0, 1.96f, -1.32f));
+                    target.z -= near == 0 ? .08f : .1f;
+                    if (near == 3)
+                        target.y += .23f;
+                    fov = near == 0 ? 52 : 48;
+                }
+
+                rot = Quaternion.LookRotation(target - destination);
+            }
+
+            float glide = 1 - Mathf.Exp(-9 * Time.deltaTime);
+            eye = Vector3.Lerp(eye, destination, close ? glide : blend);
+            cam.transform.position = eye;
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, glide);
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, rot, close ? glide : blend);
+            SetControls(near, close && watch < 0);
             for (int i = 0; i < 6; i++)
             {
                 var g = game.team[i];
                 var a = actors[i];
-                bool visible = g != null && i != seat && i != watch;
+                bool visible = g != null && i != seat && i != watch && (!close || Orbit.Dist(g.x, g.z, near) > 2.3f);
                 if (a.gameObject.activeSelf != visible)
                     a.gameObject.SetActive(visible);
                 if (g == null)
@@ -368,9 +402,8 @@ namespace Luna
                     seen[i] = g.serial;
                     if (g.serial > 0 && g.wait > 0)
                     {
-                        if (g.table >= 0 && g.table < 4)
-                            spin[g.table] = 1.4f;
-                        Feedback(g, i);
+                        if (g.table == 4)
+                            Feedback(g, i);
                     }
                 }
 
@@ -395,3 +428,4 @@ namespace Luna
     }
 }
 #endif
+
