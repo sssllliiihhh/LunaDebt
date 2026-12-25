@@ -9,3 +9,4 @@ bin/
 *.sln
 *.csproj.user
 *.local.*
+.dotnet/
