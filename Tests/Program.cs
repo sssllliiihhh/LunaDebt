@@ -3,7 +3,7 @@ using Luna;
 class Check {
  static void Is(bool b){if(!b)throw new Exception("check failed");}
  static void Main(){
- Network.Test();var o=new Orbit(77);o.Add();o.Start(0);Is(o.phase==0);o.Add();o.Start(0);
+ View.Save();Network.Test();var o=new Orbit(77);o.Add();o.Start(0);Is(o.phase==0);o.Add();o.Start(0);
  Is(Orbit.Score("AA9")==21&&Orbit.Score("KQA")==21&&!Orbit.Red(0));
  var g=o.team[0];o.Action(0,0,100);Is(o.bank==600);
  for(int t=0;t<5;t++){
@@ -20,4 +20,5 @@ class Check {
  Console.WriteLine("PASS 5000 rounds, snapshots, deadline and debt");
  }
 }
+
 
