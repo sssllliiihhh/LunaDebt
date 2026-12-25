@@ -77,9 +77,9 @@ namespace Luna
             {
                 Fill(0, 0, width, 540, navy, .21f);
                 Panel(30, 32, 403, 475);
-                Text(55, 48, 347, 27, "O R B I T A L    /    0 7", 14, gold, true);
+                Text(55, 48, 347, 27, "G R A N D    R O Y A L E", 14, gold, true);
                 Text(52, 71, 364, 72, "LUNA DEBT", 53, cream, true);
-                Text(56, 141, 340, 27, "Верните долг до закрытия станции", 17, muted, true);
+                Text(56, 141, 340, 27, "Верните долг до закрытия казино", 17, muted, true);
                 if (joining)
                 {
                     Text(53, 220, 350, 45, "Подключение…");
@@ -164,18 +164,23 @@ namespace Luna
             }
 
             if (game.bonus > 0 && game.collector >= 0)
-                Text(mid - 220, 80, 440, 32, calls[game.collector] + "   •   БАТАРЕЯ   +35", 16, gold);
+                Text(mid - 220, 80, 440, 32, calls[game.collector] + "   •   ЖЕТОН   +35", 16, gold);
             if (watch < 0 && !atTable)
             {
                 int t = Orbit.Near(Me.x, Me.z);
-                if (t < 0 && !InReach && !Orbit.AtLift(Me))
+                if(Btn(width-185,145,171,Floor.Rooms[Floor.Room(Me.x,Me.z)]+"   ◇",tile,39)) mapOpen=!mapOpen;
+                if(mapOpen) DrawMap(mid);
+                if (t < 0 && !InReach && !Orbit.AtCashier(Me))
                     Fill(mid - 232, 475, 464, 38, navy, .9f);
-                if (Orbit.AtLift(Me))
+                if (Orbit.AtBoss(Me))
                 {
                     if (Btn(mid - 216, 445, 202, "ЩИТ  /  2 БИЛ."))
                         Act(82);
                     if (Btn(mid + 4, 445, 202, "+18 С  /  2 БИЛ."))
                         Act(83);
+                }
+                else if (Orbit.AtCashier(Me))
+                {
                     if (Btn(width - 242, 339, 222, "ВНЕСТИ   " + Mathf.Min(game.bank, game.debt), gold, 60))
                         Act(80);
                 }
@@ -186,11 +191,11 @@ namespace Luna
                 }
                 else if (t >= 0)
                 {
-                    if (Btn(width - 258, 421, 230, Orbit.Names[t] + "   ›", teal, 65))
+                    if (Btn(width - 258, 421, 230, Orbit.Names[Orbit.Kind(t)] + "   ›", teal, 65))
                         atTable = true;
                 }
                 else
-                    Text(mid - 250, 476, 500, 35, game.bank >= game.debt ? "Вернитесь к лифту и внесите долг" : game.progress >= 3 ? "Контракт выполнен   •   +2 билета" : "Контракт   /   " + Orbit.Names[game.task] + "   " + game.progress + " из 3    +2 билета", 16, gold);
+                    Text(mid - 250, 476, 500, 35, game.bank >= game.debt ? "Внесите долг в кассе на северо-востоке" : game.progress >= 3 ? "VIP открыт   •   Ставки ×3" : "Контракт   /   " + Orbit.Names[game.task] + "   " + game.progress + " из 3    +2 билета", 16, gold);
                 float x = left < 0 ? 126 : (origin.x - safe.x) / scale, y = left < 0 ? 407 : 270 + (safe.center.y - origin.y) / scale;
                 Disc(x, y, 69, cream, .17f);
                 Disc(x + pad.x * 47, y - pad.y * 47, 27, teal, .84f);
@@ -224,6 +229,25 @@ namespace Luna
             }
         }
 
+        bool mapOpen;
+        void DrawMap(float mid)
+        {
+            Fill(mid-217,99,434,340,navy,.98f);
+            for(int i=0;i<9;i++)
+            {
+                float x=mid-207+138*(i%3), y=117+104*(2-i/3);
+                Fill(x,y,134,98,i==Floor.Room(Me.x,Me.z)?0x643443:tile,1);
+                Text(x,y+4,134,26,Floor.Rooms[i],14,gold);
+                for(int j=0;j<6;j++)
+                {
+                    var g=game.team[j];
+                    if(g==null || Floor.Room(g.x,g.z)!=i)continue;
+                    float z=i<3?-15:i<6?0:15;
+                    Disc(x+67+(g.x-14*(i%3-1))*8,y+60-(g.z-z)*(z==0?3.4f:5),j==seat?7:5,j==seat?cream:colors[j],1);
+                }
+            }
+        }
+
         Texture2D circle;
         void Disc(float x, float y, float r, int c, float opacity)
         {
@@ -247,6 +271,7 @@ namespace Luna
         {
             void Mark(Vector3 p, string s, int color, float w)
             {
+                if(Floor.Room(p.x,p.z)!=Floor.Room(Me.x,Me.z)) return;
                 var v = cam.WorldToScreenPoint(p);
                 if (v.z < .35f)
                     return;
@@ -257,11 +282,12 @@ namespace Luna
                 Text(a.x - w / 2, a.y - 14, w, 28, s, 15, color);
             }
 
-            Mark(new Vector3(0, 2.65f, -9.25f), "ЛИФТ   /   КАССА", gold, 172);
+            Mark(new Vector3(14,2.6f,17),"КАССА",gold,144);
+            Mark(new Vector3(0,2.6f,16),"ДИРЕКТОР",gold,144);
             if (game.beacon >= 0)
-                Mark(BatteryLocation + Vector3.up, "БАТАРЕЯ +35", gold, 139);
-            for (int t = 0; t < 5; t++)
-                Mark(new Vector3(Orbit.X[t], 3, Orbit.Z[t] + (t == 4 ? 0 : Orbit.Radius[t] * .76f - .07f)), Orbit.Names[t], t % 2 == 0 ? pink : teal, 138);
+                Mark(BatteryLocation + Vector3.up, "ЖЕТОН +35", gold, 139);
+            int nearest=Orbit.Near(Me.x,Me.z);
+            if(nearest>=0) Mark(Centre(nearest)+Vector3.up*1.85f,Orbit.Names[Orbit.Kind(nearest)],gold,138);
             for (int i = 0; i < 6; i++)
                 if (actors[i].gameObject.activeSelf)
                     Mark(actors[i].position + Vector3.up * 2.15f, calls[i], colors[i], 96);
@@ -282,7 +308,9 @@ namespace Luna
         };
         void SetControls(int t, bool active)
         {
-            bool show = active && t >= 0 && t < 4 && !game.tables[t].Busy && Me.stake == 0;
+            bool show = active && t >= 0 && t != 4 && !game.tables[t].Busy && Me.stake == 0;
+            int id=t;
+            t=Orbit.Kind(id);
             for (int i = 0; i < 3; i++)
             {
                 if (!show)
@@ -304,7 +332,7 @@ namespace Luna
                 var chip = chips[i];
                 chip.gameObject.SetActive(true);
                 float k = t == 2 ? .465f : t == 3 ? .8f : t == 0 ? 1.05f : .96f;
-                chip.position = Centre(t) + (t == 2 ? new Vector3(-.823f, .595f - i * .20f, -.81f) : new Vector3((t == 0 ? -1.235f : t == 1 ? -1.03f : -.866f), .044f, (.275f - i * .395f) * k));
+                chip.position = Centre(id) + (t == 2 ? new Vector3(-.823f, .595f - i * .20f, -.81f) : new Vector3((t == 0 ? -1.235f : t == 1 ? -1.03f : -.866f), .044f, (.275f - i * .395f) * k));
                 chip.rotation = t == 2 ? Quaternion.Euler(-90, 0, 0) : Quaternion.identity;
                 chip.localScale = Vector3.one * k * (stake == bets[i] ? 1.16f : .94f);
             }
@@ -316,7 +344,8 @@ namespace Luna
             var g = viewing ? game.team[watch] : Me;
             if (g == null)
                 return;
-            int t = Orbit.Near(g.x, g.z);
+            int id = Orbit.Near(g.x, g.z);
+            int t=Orbit.Kind(id);
             if (Btn(width - 162, 471, 147, viewing ? "НАЗАД" : "ОТОЙТИ", tile, 48))
             {
                 atTable = false;
@@ -326,19 +355,22 @@ namespace Luna
 
             if (t < 0)
                 return;
+            active=id;
+            int factor=Orbit.Multiplier(id);
+            if(factor>1 && game.progress<3){ Text(m-280,453,560,60,"VIP   /   Выполните контракт команды",20,gold); return; }
             string title = (viewing ? calls[watch] + "   /   " : "") + Orbit.Names[t];
             Fill(14, 83, t == 1 ? 340 : 177, 54, navy, .88f);
             Text(23, 83, 326, 29, title, 16, gold, true);
             if (t == 4)
             {
                 if (game.charge > 0)
-                    Text(m - 210, 465, 420, 48, "Зарядка   " + Mathf.CeilToInt(game.charge) + " с", 18);
+                    Text(m - 210, 465, 420, 48, "Чаевые через   " + Mathf.CeilToInt(game.charge) + " с", 18);
                 else if (!viewing && Btn(m - 160, 466, 320, "ЗАБРАТЬ   +75", teal))
                     Act(0);
                 return;
             }
 
-            var p = game.tables[t];
+            var p = game.tables[id];
             if (p.owner >= 0)
             {
                 string owner = p.owner < 6 ? calls[p.owner] : "ГОСТЬ";
@@ -365,8 +397,8 @@ namespace Luna
                 float height = t == 0 ? 1.16f : t == 1 ? 1.22f : 1.25f;
                 if (new Plane(Vector3.up, new Vector3(0, height, 0)).Raycast(ray, out float reach))
                 {
-                    Vector3 local = ray.GetPoint(reach) - Centre(t);
-                    if (t == 1 && Mathf.Abs(local.x - .843f) < .21f && Mathf.Abs(local.z - .39f) < .27f && (g.stake > 0 || (!p.Busy && game.bank >= stake)))
+                    Vector3 local = ray.GetPoint(reach) - Centre(id);
+                    if (t == 1 && Mathf.Abs(local.x - .843f) < .21f && Mathf.Abs(local.z - .39f) < .27f && (g.stake > 0 || (!p.Busy && game.bank >= stake * factor)))
                     {
                         Act(g.stake > 0 ? 1 : 0);
                         ev.Use();
@@ -415,7 +447,7 @@ namespace Luna
                 if (screen.z <= 0)
                     continue;
                 var v = GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(screen.x, Screen.height - screen.y, 0));
-                Text(v.x - 37, v.y - 21, 74, 42, bets[i].ToString(), 18, bets[i] == stake ? gold : cream);
+                Text(v.x - 37, v.y - 21, 74, 42, (bets[i]*factor).ToString(), 18, bets[i] == stake ? gold : cream);
                 if (GUI.Button(new Rect(v.x - 35, v.y - 26, 70, 52), GUIContent.none, GUIStyle.none))
                 {
                     stake = bets[i];
@@ -423,9 +455,9 @@ namespace Luna
                 }
             }
 
-            if (game.bank < stake)
+            if (game.bank < stake * factor)
             {
-                Text(m - 285, 462, 570, 55, "Не хватает фишек. Проверьте реактор", 17, pink);
+                Text(m - 285, 462, 570, 55, "Не хватает фишек. Заберите чаевые в баре", 17, pink);
                 return;
             }
 
@@ -464,7 +496,7 @@ namespace Luna
             }
             else
             {
-                if (Btn(m - 153, 464, 306, (t == 1 ? "РАЗДАТЬ" : "КРУТИТЬ") + "   /   " + stake, teal, 53))
+                if (Btn(m - 153, 464, 306, (t == 1 ? "РАЗДАТЬ" : "КРУТИТЬ") + "   /   " + stake * factor, teal, 53))
                     Act(0);
                 if (t == 2)
                 {
@@ -480,4 +512,3 @@ namespace Luna
     }
 }
 #endif
-

@@ -5,21 +5,34 @@ namespace Luna
 {
     public partial class Club
     {
-        Transform rotor, ball, battery;
+        sealed class Rig
+        {
+            public Transform rotor, ball;
+            public Transform[] reels=new Transform[3], dice=new Transform[2], shadows=new Transform[2], cards=new Transform[32];
+            public float wheelOrigin, ballOrigin;
+            public float[] origins=new float[3];
+            public int cardCount;
+        }
+        readonly Rig[] rigs = System.Array.ConvertAll(Orbit.X, _ => new Rig());
+        int active;
+        Rig rig => rigs[active];
+        Transform rotor => rig.rotor;
+        Transform ball => rig.ball;
+        Transform[] reels => rig.reels;
+        Transform[] dice => rig.dice;
+        Transform[] shadows => rig.shadows;
+        Transform[] cards => rig.cards;
+        float[] origins => rig.origins;
+        Transform battery;
         Vector3 BatteryLocation => new Vector3(game.beacon % 2 == 0 ? -6 : 6, 1.1f, game.beacon < 2 ? -7 : 7);
 
         bool InReach => game.beacon >= 0 && Vector3.Distance(BatteryLocation, new Vector3(Me.x, 1.1f, Me.z)) <= 1.8f;
 
-        readonly Transform[] reels = new Transform[3], dice = new Transform[2];
-        readonly Transform[] cards = new Transform[32];
-        readonly int[] lastTurn = new int[4], paid = new int[4];
-        readonly float[] clock = new float[4], origins = new float[3];
+        readonly int[] lastTurn = new int[Orbit.X.Length], paid = new int[Orbit.X.Length];
+        readonly float[] clock = new float[Orbit.X.Length];
         readonly System.Collections.Generic.Dictionary<int, Mesh> cardArt = new System.Collections.Generic.Dictionary<int, Mesh>();
-        float wheelOrigin, ballOrigin;
-        int cardCount;
         AudioClip click, slide;
-        readonly Transform[, ] payout = new Transform[4, 7];
-        readonly Transform[] shadows = new Transform[2];
+        readonly Transform[, ] payout = new Transform[Orbit.X.Length, 7];
         Vector3 Centre(int t) => new Vector3(Orbit.X[t], 1.09f, Orbit.Z[t]);
         void SetupShow()
         {
@@ -29,7 +42,7 @@ namespace Luna
             pickup.Ring(Hall.U * .28f, .25f, 0, .09f, Hall.Gold, 8);
             pickup.Halo(System.Numerics.Vector3.Zero, .56f, .03f, Hall.Gold, 6);
             battery = MeshObject("Cell", pickup);
-            rotor = MeshObject("37 pockets", Props.WheelMesh());
+            rig.rotor = MeshObject("37 pockets", Props.WheelMesh());
             rotor.position = Centre(0) + Vector3.up * .066f;
             var bead = new GameObject("Ivory");
             var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -42,15 +55,16 @@ namespace Luna
             bead.AddComponent<MeshFilter>().sharedMesh = mesh;
             bead.AddComponent<MeshRenderer>().sharedMaterial = velvet;
             Destroy(sphere);
-            ball = bead.transform;
+            rig.ball = bead.transform;
             ball.localScale = Vector3.one * .094f;
+            active=2;
             for (int i = 0; i < 3; i++)
             {
                 reels[i] = MeshObject("Drum " + i, Props.Drum());
                 reels[i].position = Centre(2) + new Vector3((i - 1) * .405f, .51f, -.48f);
                 reels[i].localRotation = Quaternion.Euler(-60 * (i + 1), 0, 0);
                 if (i < 2)
-                    dice[i] = MeshObject("Die " + i, Props.Die());
+                    rigs[3].dice[i] = MeshObject("Die " + i, Props.Die());
             }
 
             var token = new Hall();
@@ -58,7 +72,7 @@ namespace Luna
             token.Ring(Hall.U * .026f, .071f, 0, .004f, 0xef9950, 24);
             token.Ring(Hall.U * .031f, .052f, .042f, 0, Hall.Ice, 12);
             var coin = MeshObject("Payout", token);
-            for (int t = 0; t < 4; t++)
+            for (int t = 0; t < rigs.Length; t++)
                 for (int j = 0; j < 7; j++)
                 {
                     payout[t, j] = t == 0 && j == 0 ? coin : Instantiate(coin);
@@ -69,9 +83,32 @@ namespace Luna
             {
                 var shadow = new Hall();
                 shadow.Ring(System.Numerics.Vector3.Zero, .212f, 0, 0, 0x0c393d, 24);
-                shadows[i] = MeshObject("Contact", shadow);
+                rigs[3].shadows[i] = MeshObject("Contact", shadow);
             }
 
+            for(int id=5;id<rigs.Length;id++)
+            {
+                active=id;
+                int kind=Orbit.Kind(id);
+                if(kind==0)
+                {
+                    rig.rotor=Instantiate(rigs[0].rotor);
+                    rotor.position=Centre(id)+Vector3.up*.066f;
+                    rig.ball=Instantiate(rigs[0].ball);
+                }
+                if(kind==2)
+                    for(int i=0;i<3;i++)
+                    {
+                        reels[i]=Instantiate(rigs[2].reels[i]);
+                        reels[i].position+=Centre(id)-Centre(2);
+                    }
+                if(kind==3)
+                    for(int i=0;i<2;i++)
+                    {
+                        dice[i]=Instantiate(rigs[3].dice[i]);
+                        shadows[i]=Instantiate(rigs[3].shadows[i]);
+                    }
+            }
             click = Impact(false);
             slide = Impact(true);
         }
@@ -98,26 +135,29 @@ namespace Luna
             battery.gameObject.SetActive(game.phase == 1 && game.beacon >= 0);
             battery.position = BatteryLocation + Vector3.up * (.12f * Mathf.Sin(Time.time * 3));
             battery.Rotate(0, 60 * Time.deltaTime, 0);
-            for (int t = 0; t < 4; t++)
+            for (int t = 0; t < rigs.Length; t++)
             {
+                if(t==4) continue;
+                active=t;
+                int kind=Orbit.Kind(t);
                 Play p = game.tables[t];
                 bool changed = p.turn != lastTurn[t];
                 if (changed)
                 {
                     lastTurn[t] = p.turn;
-                    if (t == 2)
+                    if (kind == 2)
                         for (int j = 0; j < 3; j++)
                             origins[j] = Mathf.DeltaAngle(0, reels[j].localEulerAngles.x);
-                    if (t == 0)
+                    if (kind == 0)
                     {
-                        wheelOrigin = rotor.eulerAngles.y;
+                        rig.wheelOrigin = rotor.eulerAngles.y;
                         var d = ball.position - rotor.position;
-                        ballOrigin = Mathf.Atan2(d.x, -d.z) * Mathf.Rad2Deg;
+                        rig.ballOrigin = Mathf.Atan2(d.x, -d.z) * Mathf.Rad2Deg;
                     }
                 }
 
                 float old = clock[t];
-                if (changed || p.age < old - .16f || (t == 1 && p.Moving && old > p.age + .08f))
+                if (changed || p.age < old - .16f || (kind == 1 && p.Moving && old > p.age + .08f))
                     old = 0;
                 float elapsed = wire == null ? p.age : Mathf.Clamp(old + Time.deltaTime, p.age, p.age + .074f);
                 clock[t] = elapsed;
@@ -127,7 +167,7 @@ namespace Luna
                     elapsed = 10;
                 }
 
-                switch (t)
+                switch (kind)
                 {
                     case 0:
                         Wheel(p, elapsed, old);
@@ -154,8 +194,8 @@ namespace Luna
                         continue;
                     float u = age / .73f;
                     float side = (j - 3) * .083f;
-                    Vector3 from = Centre(t) + (t == 2 ? new Vector3(0, .23f, -.84f) : new Vector3(.55f, .1f, .1f));
-                    Vector3 to = Centre(t) + (t == 2 ? new Vector3(side, .06f, -1.05f) : new Vector3(side, .03f, t == 0 ? -1.19f : -.79f));
+                    Vector3 from = Centre(t) + (kind == 2 ? new Vector3(0, .23f, -.84f) : new Vector3(.55f, .1f, .1f));
+                    Vector3 to = Centre(t) + (kind == 2 ? new Vector3(side, .06f, -1.05f) : new Vector3(side, .03f, kind == 0 ? -1.19f : -.79f));
                     Vector3 pos = Vector3.Lerp(from, to, u) + Vector3.up * (4 * u * (1 - u) * (.39f + .045f * j));
                     coin.SetPositionAndRotation(pos, Quaternion.Euler(720 * u, 0, 45 * Mathf.Sin(Mathf.PI * u)));
                     coin.localScale = Vector3.one * (1 - Mathf.SmoothStep(0, 1, (u - .78f) / .22f));
@@ -192,9 +232,9 @@ namespace Luna
         {
             float target = System.Array.IndexOf(Props.Wheel, p.a) * 360f / 37;
             float u = Mathf.Clamp01(t / 3.25f), v = Mathf.Clamp01(t / 2.96f);
-            float yaw = wheelOrigin + (720 + Mathf.Repeat(target - wheelOrigin, 360)) * (1 - (1 - u) * (1 - u));
+            float yaw = rig.wheelOrigin + (720 + Mathf.Repeat(target - rig.wheelOrigin, 360)) * (1 - (1 - u) * (1 - u));
             rotor.rotation = Quaternion.Euler(0, yaw, 0);
-            float angle = ballOrigin + (1440 + Mathf.Repeat(-ballOrigin, 360)) * (1 - (1 - v) * (1 - v));
+            float angle = rig.ballOrigin + (1440 + Mathf.Repeat(-rig.ballOrigin, 360)) * (1 - (1 - v) * (1 - v));
             float drop = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.27f, 2.96f, t));
             float r = Mathf.Lerp(.936f, .596f, drop);
             float bounce = .059f * Mathf.Abs(Mathf.Sin(drop * 9.425f));
@@ -227,7 +267,7 @@ namespace Luna
                 Quaternion q = Quaternion.Euler((1 - travel) * 720, (i == 0 ? 19 : -24) + (1 - travel) * 360, (1 - travel) * (i == 0 ? 360 : -720)) * end;
                 var up = Quaternion.Inverse(q) * Vector3.up;
                 float support = .163f * (Mathf.Abs(up.x) + Mathf.Abs(up.y) + Mathf.Abs(up.z));
-                dice[i].SetPositionAndRotation(Centre(3) + new Vector3((i == 0 ? -1 : 1) * (.24f + .13f * travel), height + support, -.61f + travel * (i == 0 ? .81f : .55f)), q);
+                dice[i].SetPositionAndRotation(Centre(active) + new Vector3((i == 0 ? -1 : 1) * (.24f + .13f * travel), height + support, -.61f + travel * (i == 0 ? .81f : .55f)), q);
                 Vector3 pos = dice[i].position;
                 shadows[i].position = new Vector3(pos.x, 1.077f, pos.z);
                 shadows[i].localScale = Vector3.one * (1 - .55f * height);
@@ -287,26 +327,25 @@ namespace Luna
                         var mf = tr.GetComponent<MeshFilter>();
                         var art = Art(rank, suit);
                         if ((mf.sharedMesh != art || !tr.gameObject.activeSelf) && u < .95f)
-                            AudioSource.PlayClipAtPoint(slide, Centre(1), .95f);
+                            AudioSource.PlayClipAtPoint(slide, Centre(active), .95f);
                         mf.sharedMesh = art;
                         tr.gameObject.SetActive(true);
                         float gap = Mathf.Min(.369f, (house ? 1.14f : 1.45f) / Mathf.Max(1, count - 1));
                         float x = (j - (count - 1) * .5f) * gap;
-                        var target = Centre(1) + new Vector3(x - (house ? .155f : 0), j * .012f, house ? .32f : -.34f);
+                        var target = Centre(active) + new Vector3(x - (house ? .155f : 0), j * .012f, house ? .32f : -.34f);
                         float f = hole ? (hidden ? 0 : Mathf.SmoothStep(0, 1, (t - reveal) / .42f)) : Mathf.SmoothStep(0, 1, u);
                         float arc = .19f * Mathf.Sin(f * Mathf.PI) + .08f * Mathf.Sin(u * Mathf.PI);
-                        var dest = Vector3.Lerp(Centre(1) + new Vector3(.843f, .16f, .39f), target, Mathf.SmoothStep(0, 1, u)) + Vector3.up * arc;
+                        var dest = Vector3.Lerp(Centre(active) + new Vector3(.843f, .16f, .39f), target, Mathf.SmoothStep(0, 1, u)) + Vector3.up * arc;
                         tr.SetPositionAndRotation(dest, Quaternion.Euler(0, (1 - u) * -23 + x * 6, 180 * (1 - f)));
                         index++;
                     }
                 }
             }
 
-            for (int k = index; k < cardCount; k++)
+            for (int k = index; k < rig.cardCount; k++)
                 cards[k].gameObject.SetActive(false);
-            cardCount = index;
+            rig.cardCount = index;
         }
     }
 }
 #endif
-

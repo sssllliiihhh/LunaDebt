@@ -65,39 +65,47 @@ static class Network
 
             if (o.phase != 1 || o.Count != 6 || o.team[1].x <= .3f)
                 throw new Exception("sync");
-            for (int i = 0; i < 11; i++)
+            int frames=0;
+            Orbit Next()
             {
-                clients[0].Input(-.82f, .68f, -40);
-                Thread.Sleep(100);
+                if(++frames%40==0)for(int k=0;k<6;k++) clients[k].Input(0,0,0);
+                for(int j=0;j<6;j++)
+                    if(j!=3) while(clients[j].incoming.TryDequeue(out _)) {}
+                return Orbit.Read(Get(clients[3],6));
             }
-
-            clients[0].Input(0, 0, 0);
-            clients[0].Send(3, new byte[] { 0, 20 });
-            for (int i = 0; i < 85; i++)
+            void Walk(int id,float x,float z)
             {
-                o = Orbit.Read(Get(clients[3], 6));
-                if (o.team[0].serial == 1 && o.tables[2].Moving)
-                    break;
+                for(int i=0;i<150;i++)
+                {
+                    o=Next();
+                    var guest=o.team[id];
+                    float dx=x-guest.x,dz=z-guest.z;
+                    if(dx*dx+dz*dz<.12f)
+                    {
+                        clients[id].Input(0,0,0);
+                        return;
+                    }
+                    clients[id].Input(Math.Clamp(dx,-1,1),Math.Clamp(dz,-1,1),0);
+                }
+                throw new Exception("Path blocked at "+o.team[id].x+", "+o.team[id].z);
             }
-
-            if (o.tables[2].owner != 0 || o.bank != 580)
-                throw new Exception("in-flight state");
-            for (int i = 0; i < 50 && o.tables[2].Moving; i++)
-                o = Orbit.Read(Get(clients[3], 6));
-            if (o.team[0].table != 2 || o.bank != 600 + o.team[0].delta)
-                throw new Exception("remote bet");
-            int paid = o.bank;
-            clients[4].Send(3, new byte[] { 80, 0 });
-            for (int i = 0; i < 85; i++)
-            {
-                o = Orbit.Read(Get(clients[2], 6));
-                if (o.bank == 0)
-                    break;
-            }
-
-            if (o.bank != 0 || o.debt != 1250 - paid)
-                throw new Exception("shared payment");
-            Console.WriteLine("PASS remote slot bet and shared repayment");
+            Walk(0,0,-6.3f);
+            clients[0].Send(3,new byte[]{0,20});
+            for(int i=0;i<15 && o.tables[0].owner<0;i++) o=Next();
+            if(!o.tables[0].Moving || o.bank!=580) throw new Exception("in-flight state");
+            for(int i=0;i<80 && o.tables[0].Moving;i++) o=Next();
+            if(o.team[0].table!=0 || o.bank!=600+o.team[0].delta)throw new Exception("remote bet");
+            int paid=o.bank;
+            Walk(4,0,-8);
+            Walk(4,2.35f,-7);
+            Walk(4,2.35f,7);
+            Walk(4,0,11);
+            Walk(4,4,15);
+            Walk(4,14,15);
+            clients[4].Send(3,new byte[]{80,0});
+            for(int i=0;i<20 && o.bank!=0;i++)o=Next();
+            if(o.bank!=0 || o.debt!=1250-paid)throw new Exception("shared payment");
+            Console.WriteLine("PASS remote roulette and walk to cashier");
             clients[0].Dispose();
             for (int i = 0; i < 12 && o.Leader == 0; i++)
                 o = Orbit.Read(Get(clients[3], 6));

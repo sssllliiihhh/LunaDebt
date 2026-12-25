@@ -138,7 +138,37 @@ namespace Luna
             velvet = new Material(Resources.Load<Shader>("Velvet"));
             var h = new Hall();
             h.Construct();
-            MeshObject("Night terminal", h);
+            MeshObject("Grand Royale", h);
+            var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            void Sign(string text,float x,float z,float angle,float y=5.39f)
+            {
+                var sign=new GameObject(text).AddComponent<TextMesh>();
+                sign.transform.SetPositionAndRotation(new Vector3(x,y,z),Quaternion.Euler(0,angle,0));
+                sign.font=font;
+                sign.GetComponent<MeshRenderer>().sharedMaterial=font.material;
+                sign.alignment=TextAlignment.Center;
+                sign.anchor=TextAnchor.MiddleCenter;
+                sign.fontSize=84;
+                sign.characterSize=.071f;
+                sign.color=Tone(0xffd891);
+                sign.text=text;
+            }
+            for(int col=0;col<3;col++)
+            {
+                float x=(col-1)*14;
+                Sign(Floor.Rooms[col+6],x,8.67f,0);
+                Sign(Floor.Rooms[col],x,-8.67f,180);
+                Sign(col==1?"G R A N D   R O Y A L E":Floor.Rooms[col+3],x,-9.33f,0);
+                Sign(Floor.Rooms[col+3],x,9.33f,180);
+            }
+            for(int row=0;row<3;row++)
+            {
+                float z=(row-1)*15;
+                Sign(Floor.Rooms[row*3],-6.67f,z,-90);
+                Sign(Floor.Rooms[row*3+2],6.67f,z,90);
+                Sign(Floor.Rooms[row*3+1],-7.33f,z,90);
+                Sign(Floor.Rooms[row*3+1],7.33f,z,-90);
+            }
             for (int i = 0; i < 6; i++)
                 BuildGuest(i);
             SetupShow();
@@ -151,8 +181,8 @@ namespace Luna
 
         void LobbyCamera()
         {
-            cam.transform.position = new Vector3(0, 1.63f, -5.6f);
-            cam.transform.rotation = Quaternion.Euler(3, Mathf.Sin(Time.time * .21f) * 6, 0);
+            cam.transform.position = new Vector3(0, 1.63f, -8.3f);
+            cam.transform.rotation = Quaternion.Euler(-6, Mathf.Sin(Time.time * .21f) * 6, 0);
         }
 
         void Connect(bool create)
@@ -359,24 +389,25 @@ namespace Luna
             if (close)
             {
                 var target = Centre(near);
-                if (near == 2)
+                int kind=Orbit.Kind(near);
+                if (kind == 2)
                 {
                     target += new Vector3(0, .44f, -.57f);
                     destination = target + new Vector3(0, .14f, -1.32f);
                     fov = 48;
                 }
-                else if (near == 4)
+                else if (kind == 4)
                 {
                     target.y = 1.54f;
                     destination = target + new Vector3(0, .2f, -2.34f);
                 }
                 else
                 {
-                    destination = target + (near == 0 ? new Vector3(0, 2.46f, -1.52f) : near == 1 ? new Vector3(0, 1.93f, -1.3f) : new Vector3(0, 1.96f, -1.32f));
-                    target.z -= near == 0 ? .08f : .1f;
-                    if (near == 3)
+                    destination = target + (kind == 0 ? new Vector3(0, 2.46f, -1.52f) : kind == 1 ? new Vector3(0, 1.93f, -1.3f) : new Vector3(0, 1.96f, -1.32f));
+                    target.z -= kind == 0 ? .08f : .1f;
+                    if (kind == 3)
                         target.y += .23f;
-                    fov = near == 0 ? 52 : 48;
+                    fov = kind == 0 ? 52 : 48;
                 }
 
                 rot = Quaternion.LookRotation(target - destination);
@@ -428,4 +459,3 @@ namespace Luna
     }
 }
 #endif
-

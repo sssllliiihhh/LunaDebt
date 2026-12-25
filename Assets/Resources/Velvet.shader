@@ -16,17 +16,35 @@
  half4 frag(v2f i):SV_Target {
  float3 p=i.world;
  half3 color=i.col;
- if(p.y<.06){
- float2 q=float2(abs(p.x),p.z);
- float2 a=q-float2(4,3),b=q-float2(6,-2);
- float glow=1/(1+dot(a,a)*.42)+.6/(1+dot(b,b)*.6);
- float rim=abs(length(q)-2.65);
- color+=lerp(half3(1,.03,.27),half3(.01,.94,.87),step(0,p.x))*glow*.55+half3(.05,.48,.46)*(.28/(1+rim*8));
- float3 view=normalize(_WorldSpaceCameraPos.xyz-p);
- float2 reflection=p.xz-view.xz*(3/max(.04,view.y));
- float2 d=float2(abs(reflection.x)-4,reflection.y-4);
- color+=half3(.24,.11,.18)/(1+dot(d,d)*.15);
+ float2 room = float2(round(p.x/14)*14,step(9,abs(p.z))*sign(p.z)*15);
+ float2 q=p.xz-room;
+ float pool=1/(1+dot(q,q)*.085);
+ float2 edge=abs(q);
+ float lamp=pow(saturate(1-abs(p.y-3)*.32),4)*(.45+.55*pow(abs(cos((q.x+q.y)*2.15)),4));
+ if(p.y<.01){
+     float2 uv=p.xz*1.24;
+     float2 tile=abs(frac(float2(uv.x+uv.y,uv.x-uv.y))-.5);
+     float diamond=max(tile.x,tile.y);
+     float fade=1-saturate(length(_WorldSpaceCameraPos.xyz-p)*.065);
+     float weave=smoothstep(.45,.49,diamond)+.7*(1-smoothstep(.02,.06,abs(length(tile)-.2)));
+     float border=min(abs(edge.x-2.25),abs(edge.y-2.05));
+     float borderMask=1-smoothstep(.014,.039,min(border,abs(border-.135)));
+     color=lerp(half3(.47,.045,.094),half3(.22,.032,.064),step(2.25,edge.x)*step(2.05,edge.y));
+     color+=half3(.23,.107,.045)*weave*fade;
+     color=lerp(color,half3(.93,.61,.24),borderMask*.85);
+     color*=.67+pool*.77;
+     if(room.x<0 && room.y==0){
+        float2 slot=float2(abs(q.x)-3,frac((q.y+5)/4+.5)*4-2);
+        color+=half3(.46,.06,.51)/(1+dot(slot,slot));
+     }
+ }else if(p.y>2.62 || max(color.r,max(color.g,color.b))<.48){
+     float bright=smoothstep(.57,.86,color.r);
+     color*=.72+.39*pool+bright*.42;
+     color+=half3(.37,.143,.036)*lamp;
+     color+=half3(.37,.19,.063)*pool*max(0,p.y-5)*.44;
  }
+ float depth=length(_WorldSpaceCameraPos.xyz-p);
+ color=lerp(color,half3(.23,.09,.095),saturate((depth-6)*.021));
  return half4(color,1);
  }
  ENDCG

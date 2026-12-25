@@ -32,7 +32,7 @@ class Check
         room.task = 2;
         room.Action(0, 80, 0);
         Is(room.debt == 1250 && room.bank == 600);
-        room.team[0].z = -8;
+        room.team[0].z = 14;
         room.Action(0, 82, 0);
         Is(room.tickets == 1 && room.shields == 1);
         foreach (Guest guest in room.team)
@@ -63,7 +63,7 @@ class Check
         room.Tick(10);
         Is(!room.tables[1].Busy);
         Is(new System.Collections.Generic.HashSet<int>(Props.Wheel).Count == 37);
-        Console.WriteLine("PASS table lock, delayed payout, contract, lift and disconnect");
+        Console.WriteLine("PASS table lock, delayed payout, contract, office and disconnect");
     }
 
     static void Run()
@@ -81,10 +81,18 @@ class Check
         var g = o.team[0];
         o.Action(0, 0, 100);
         Is(o.bank == 600);
-        for (int t = 0; t < 5; t++)
+        for (int t = 0; t < Orbit.X.Length; t++)
         {
             g.x = Orbit.X[t];
             g.z = Orbit.Z[t] - 2;
+            Is(!Floor.Blocked(g.x,g.z) && Orbit.Near(g.x,g.z)==t);
+            if(t>=15)
+            {
+                o.progress=0;
+                o.Action(0,0,20);
+                Is(o.tables[t].owner==-1);
+                o.progress=3;
+            }
             for (int i = 0; i < 1000; i++)
             {
                 o.shift = o.seconds = 300;
@@ -92,10 +100,10 @@ class Check
                 g.wait = o.charge = 0;
                 int before = g.serial;
                 o.Action(0, t == 3 ? i % 3 : 0, 20);
-                if (t < 4)
+                if (t != 4)
                 {
                     var play = o.tables[t];
-                    Is(play.Moving && o.bank == 580);
+                    Is(play.Moving && o.bank == 600 - 20 * Orbit.Multiplier(t));
                     var copy = Orbit.Read(o.Pack()).tables[t];
                     Is(copy.a == play.a && copy.b == play.b && copy.c == play.c && copy.cards == play.cards && copy.turn == play.turn);
                     o.shift = 300;
@@ -106,13 +114,13 @@ class Check
                 if (g.stake > 0)
                 {
                     o.Action(0, i % 2 + 1, 0);
-                    o.Tick(o.tables[1].duration + .01f);
+                    o.Tick(o.tables[t].duration + .01f);
                 }
 
                 if (g.stake > 0)
                 {
                     o.Action(0, 2, 0);
-                    o.Tick(o.tables[1].duration + .01f);
+                    o.Tick(o.tables[t].duration + .01f);
                 }
 
                 o.Tick(.5f);
@@ -133,9 +141,10 @@ class Check
         Is(o.phase == 3);
         o.Start(0);
         o.bank = 1250;
-        o.team[1].z = -8;
+        o.team[1].x = 14;
+        o.team[1].z = 15;
         o.Action(1, 80, 0);
         Is(o.phase == 2);
-        Console.WriteLine("PASS 5000 rounds, snapshots, deadline and debt");
+        Console.WriteLine("PASS 18000 rounds, snapshots, deadline and debt");
     }
 }

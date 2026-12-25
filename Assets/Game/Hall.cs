@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 
 namespace Luna
 {
-    public class Hall
+    public partial class Hall
     {
         public struct Face
         {
@@ -13,7 +13,7 @@ namespace Luna
         }
 
         public readonly List<Face> faces = new List<Face>();
-        public const int Ink = 0x151329, Dark = 0x292039, Gold = 0xf1b66d, Mint = 0x51ffe1, Rose = 0xff447f, Ice = 0xc8faff, Blue = 0x4060cc;
+        public const int Ink = 0x170f19, Dark = 0x452321, Gold = 0xefaf57, Mint = 0x68e7be, Rose = 0xff447f, Ice = 0xc8faff, Blue = 0x4060cc;
         public const float Tau = 6.2831853f;
         public static V P(float x, float y, float z) => new V(x, y, z);
         public static V U = V.UnitY;
@@ -80,85 +80,12 @@ namespace Luna
             }
         }
 
-        public void Construct()
-        {
-            var random = new Random(20);
-            Box(P(0, 3, 15), 80, 50, .1f, 0x100d2a);
-            for (int i = 0; i < 380; i++)
-                Box(P(random.Next(-140, 140) * .1f, random.Next(100) * .1f, 14), .024f, .024f, .03f, i % 4 == 0 ? Gold : Ice);
-            V moon = P(0, 4.15f, 12);
-            Halo(moon, 2.35f, 2.35f, 0xff9276);
-            Halo(moon + P(.65f, .45f, -.04f), 2.12f, 2.12f, 0x100d2a);
-            Halo(moon - U * .05f - P(0, 0, .09f), 2.62f, .026f, Gold);
-            for (int i = -24; i <= 24; i++)
-            {
-                float h = .3f + random.Next(24) * .1f;
-                Box(P(i * .48f, h / 2, 11), .45f, h, .5f, 0x251a45);
-                for (int j = 0; j < h * 4; j++)
-                    if (random.Next(3) == 0)
-                        Box(P(i * .48f, .15f + j * .24f, 10.74f), .21f, .055f, .01f, Blue);
-            }
-
-            Box(P(0, 3, -10), 18, 8, .25f, Ink);
-            Box(P(0, 1.8f, -9.78f), 4.1f, 3.65f, .25f, Gold);
-            Box(P(0, 1.72f, -9.61f), 3.88f, 3.44f, .17f, Dark);
-            for (int k = -1; k <= 1; k += 2)
-            {
-                Box(P(k * .89f, 1.58f, -9.49f), 1.72f, 3.15f, .13f, 0x483355);
-                Box(P(k * .078f, 1.58f, -9.41f), .042f, 3.1f, .04f, Mint);
-                Box(P(k * 1.63f, 1.42f, -9.36f), .33f, .77f, .15f, Ink);
-                for (int j = -1; j <= 1; j++)
-                    Box(P(k * 1.63f, 1.42f + j * .2f, -9.27f), .19f, .12f, .05f, j == 0 ? Rose : Gold);
-            }
-
-            Box(P(0, .027f, -8.18f), 3.89f, .04f, 2.51f, Ink);
-            Box(P(0, .053f, -6.94f), 3.89f, .02f, .07f, Mint);
-            Box(P(0, 7, 0), 18, .2f, 20, Ink);
-            Box(P(0, .34f, 9.7f), 18, .68f, .3f, Dark);
-            Box(P(0, .7f, 9.7f), 18, .035f, .35f, Mint);
-            for (int x = -9; x < 9; x++)
-                for (int z = -10; z < 10; z++)
-                {
-                    float f = 1.3f - .06f * Math.Abs(x) - .023f * Math.Abs(z);
-                    Box(P(x + .5f, -.06f, z + .5f), .993f, .12f, .993f, Shade((x + z) % 2 == 0 ? 0x241939 : 0x211935, f));
-                }
-
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Box(P(9 * side, 3, 0), .16f, 8, 20, Dark);
-                for (int i = -9; i <= 9; i += 3)
-                {
-                    V p = P(8.8f * side, 3.5f, i);
-                    Box(p, .55f, 7, .75f, Ink);
-                    Box(p - P(side * .29f, 0, 0), .04f, 6.8f, .07f, i % 2 == 0 ? Gold : Rose);
-                    Box(p + P(0, 0, .41f), .5f, 7, .04f, Gold);
-                }
-
-                for (int k = 0; k < 3; k++)
-                    Box(P(side * (7.7f + k * .35f), 6.8f, 0), .09f, .15f, 20, k == 0 ? Rose : Gold);
-                for (int i = 0; i < 8; i++)
-                    Box(P(side * (3.5f + i * .71f), 3.5f, 9.6f), .08f, 7, .12f, i % 3 == 0 ? Mint : Dark);
-                for (int i = 0; i < 2; i++)
-                    Box(P(side * (1.76f + i * .15f), .008f, -6), .034f, .012f, 8, Gold);
-                for (int i = 0; i < 9; i++)
-                    Box(P(side * (2 + i * .58f), 3, -9.8f), .08f, 6, .06f, i % 2 == 0 ? Gold : Rose);
-            }
-
-            Ring(P(0, .012f, 0), 2.86f, 2.81f, 0, Gold, 80);
-            Ring(P(0, .013f, 0), 2.7f, 2.63f, 0, Mint, 80);
-            for (int i = 0; i < 32; i++)
-                Box(Dir(i * Tau / 32) * 2.45f + U * .02f, .23f, .01f, .035f, Gold, i * Tau / 32);
-            for (int i = 0; i < 4; i++)
-                Ring(P(0, 5.6f + i * .33f, 0), 2.2f + i * .81f, 2.1f + i * .81f, .1f, i % 2 == 0 ? Rose : Gold, 80);
-            for (int i = 0; i < 5; i++)
-                Station(i);
-        }
-
         void Station(int t)
         {
             V p = P(Orbit.X[t], 0, Orbit.Z[t]);
-            int c = t % 2 == 0 ? Rose : Mint;
+            int c = t>=15 ? 0xffdf84 : Orbit.Kind(t)==2 ? (t%2==0?Rose:0xb369ff) : 0xbe7834;
             float r = Orbit.Radius[t];
+            t=Orbit.Kind(t);
             Ring(p + U * .025f, r + .35f, 0, 0, Ink);
             Ring(p + U * .03f, r + .35f, r + .3f, 0, c);
             Ring(p + U * .034f, r + .21f, r + .18f, 0, Gold);
@@ -167,7 +94,11 @@ namespace Luna
             Ring(p + U * .21f, r * .59f, 0, .04f, c);
             if (t == 2)
             {
-                Box(p + U * 1.21f, 1.73f, 2.32f, .82f, 0x591a42);
+                Box(p+U*2.38f,1.84f,.09f,.94f,c);
+                Box(p+U*2.48f,1.48f,.12f,.82f,Gold);
+                Box(p+U*2.55f,1.18f,.06f,.76f,c);
+                for(int j=-1;j<=1;j+=2) Box(p+P(j*.84f,1.4f,-.43f),.044f,1.82f,.05f,c);
+                Box(p + U * 1.21f, 1.73f, 2.32f, .82f, 0x351a3e);
                 Box(p + U * 1.6f, 1.63f, 1.15f, .87f, Gold);
                 Box(p + U * 1.6f, 1.52f, 1.04f, .91f, Ink);
                 Box(p + P(0, 1, -.44f), 1.79f, .19f, .58f, Dark);
@@ -193,17 +124,19 @@ namespace Luna
             }
             else if (t == 4)
             {
-                for (int i = 0; i < 4; i++)
-                    Ring(p + U * (.78f + i * .17f), .61f, 0, .16f, i % 2 == 0 ? Mint : Dark);
-                Halo(p + U * 2, .52f, .07f, Mint);
-                Halo(p + U * 2, .34f, .32f, Gold, 6);
+                Ring(p+U*.78f,.92f,0,.16f,Dark);
+                Ring(p+U*.94f,.93f,0,.036f,Gold);
+                Ring(p+U*.98f,.58f,0,.06f,Ink);
+                for(int j=0;j<6;j++)
+                    Ring(p+U*1.04f+Dir(j*Tau/6)*.33f,.13f,0,.05f*(j+1),Gold,12,Ice);
+                Halo(p+U*1.71f,.31f,.06f,Gold,6);
             }
             else
             {
                 Ring(p + U * .75f, r * .9f, 0, .16f, Dark);
                 Ring(p + U * .91f, r * .91f, 0, .044f, c);
                 Ring(p + U * .954f, r * .92f, 0, .11f, Gold);
-                Ring(p + U * 1.065f, r * .84f, 0, .01f, t == 0 ? 0x68193f : 0x115258);
+                Ring(p + U * 1.065f, r * .84f, 0, .01f, t == 0 ? 0x68193f : 0x126345);
                 if (t == 0)
                 {
                     Ring(p + U * 1.08f, 1.035f, 0, .06f, Gold);
@@ -225,12 +158,7 @@ namespace Luna
                         Ring(p + Dir(.42f + i * .285f) * r * .754f + U * (1.08f + .045f * k), .095f, 0, .04f, k % 2 == 0 ? c : Ice, 12);
             }
 
-            if (t == 4)
-                return;
-            V pole = p + P(0, 0, t == 4 ? .8f : r * .76f);
-            Box(pole + U * 4.95f, .04f, 3.9f, .04f, Gold);
-            Box(pole + U * 3, 2.8f, .66f, .1f, Ink);
-            Box(pole + U * 2.66f, 2.82f, .035f, .11f, c);
+
         }
     }
 }

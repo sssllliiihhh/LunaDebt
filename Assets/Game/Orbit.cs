@@ -12,7 +12,7 @@ namespace Luna
         public Guest(int i)
         {
             x = (i % 3 - 1) * 1.3f;
-            z = -6 - i / 3 * 1.4f;
+            z = -16 - i / 3 * 1.4f;
         }
     }
 
@@ -27,45 +27,14 @@ namespace Luna
 
     public sealed class Orbit
     {
-        public static readonly float[] X =
-        {
-            -4,
-            4,
-            -6,
-            6,
-            0
-        };
-        public static readonly float[] Z =
-        {
-            3,
-            3,
-            -2,
-            -2,
-            7
-        };
-        public static readonly float[] Radius =
-        {
-            1.8f,
-            1.8f,
-            1.25f,
-            1.25f,
-            1
-        };
-        public static readonly string[] Names =
-        {
-            "РУЛЕТКА",
-            "БЛЭКДЖЕК",
-            "ОРБИТЫ",
-            "КОСТИ",
-            "РЕАКТОР"
-        };
-        public readonly Play[] tables =
-        {
-            new Play(),
-            new Play(),
-            new Play(),
-            new Play()
-        };
+        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-11,-11,-11,-11,14,14,-18,-14,-10};
+        public static readonly float[] Z = {-4,-5,-5,-15,-15,4,-1,3,7,-5,-1,3,7,1,6,16,16,16};
+        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3};
+        public static int Kind(int id) => id < 0 ? -1 : kinds[id];
+        public static int Multiplier(int id) => id >= 15 ? 3 : 1;
+        public static readonly float[] Radius = Array.ConvertAll(kinds,k => k==4 ? 1f : k==2 || k==3 ? 1.25f : 1.8f);
+        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР"};
+        public readonly Play[] tables = new Play[X.Length];
         public int tickets = 3, shields, task, progress;
         public readonly Guest[] team = new Guest[6];
         public int beacon = -1, collector = -1;
@@ -75,6 +44,7 @@ namespace Luna
         readonly Random rng;
         public Orbit(int seed = -1)
         {
+            for(int i=0;i<tables.Length;i++) tables[i]=new Play();
             rng = seed < 0 ? new Random() : new Random(seed);
         }
 
@@ -105,7 +75,7 @@ namespace Luna
             var g = team[id];
             if (g != null && g.stake > 0)
             {
-                tables[1].added = 0;
+                tables[g.table].added = 0;
                 Finish(g);
             }
 
@@ -132,7 +102,7 @@ namespace Luna
 
             shields = progress = 0;
             task = rng.Next(4);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < tables.Length; i++)
                 tables[i] = new Play();
             beacon = rng.Next(4);
             collector = -1;
@@ -157,10 +127,15 @@ namespace Luna
 
         public static int Near(float x, float z)
         {
-            for (int i = 0; i < X.Length; i++)
-                if (Dist(x, z, i) < Radius[i] + 1.65f)
-                    return i;
-            return -1;
+            int best=-1;
+            float gap=1.65f;
+            for(int i=0;i<X.Length;i++)
+            {
+                if(Kind(i)==2 && z>Z[i]+.2f) continue;
+                float d=Dist(x,z,i)-Radius[i];
+                if(d<gap){ best=i; gap=d; }
+            }
+            return best;
         }
 
         public static void Move(Guest g, float dx, float dz, float yaw, float dt)
@@ -168,19 +143,13 @@ namespace Luna
             if (float.IsNaN(dx + dz + yaw) || Math.Abs(dx) > 1 || Math.Abs(dz) > 1 || Math.Abs(yaw) > 100000)
                 return;
             float s = 4.7f * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
-            float x = g.x + dx * s, z = g.z + dz * s;
-            for (int i = 0; i < X.Length; i++)
+            int steps=Math.Max(1,(int)Math.Ceiling(s/.12f));
+            for(int i=0;i<steps;i++)
             {
-                float d = Dist(x, z, i);
-                if (d < Radius[i] && d > 0)
-                {
-                    x = X[i] + (x - X[i]) * Radius[i] / d;
-                    z = Z[i] + (z - Z[i]) * Radius[i] / d;
-                }
+                float x=g.x+dx*s/steps,z=g.z+dz*s/steps;
+                if(!Floor.Blocked(x,g.z))g.x=x;
+                if(!Floor.Blocked(g.x,z))g.z=z;
             }
-
-            g.x = Math.Max(-8.4f, Math.Min(8.4f, x));
-            g.z = Math.Max(-9, Math.Min(9, z));
             g.yaw = yaw % 360;
         }
 
@@ -203,7 +172,7 @@ namespace Luna
                     bank += 60;
             }
 
-            for (int t = 0; t < 4; t++)
+            for (int t = 0; t < tables.Length; t++)
             {
                 var p = tables[t];
                 if (p.owner < 0)
@@ -213,7 +182,7 @@ namespace Luna
                 if (moving && !p.Moving && p.gross >= 0)
                 {
                     bank += p.gross;
-                    if (t == task && ++progress == 3)
+                    if (Kind(t) == task && ++progress == 3)
                         tickets += 2;
                 }
             }
@@ -225,7 +194,7 @@ namespace Luna
                     g.gesture -= dt;
                     if (g.stake > 0 && ((g.handTime -= dt) <= 0 || seconds <= 0))
                     {
-                        tables[1].added = 0;
+                        tables[g.table].added = 0;
                         Finish(g);
                     }
                 }
@@ -260,7 +229,7 @@ namespace Luna
                 gross += (gross - bet) / 2;
             if (gross == 0 && flux == 2)
                 gross = bet / 2;
-            if (g.table < 4)
+            if (g.table != 4)
             {
                 var p = tables[g.table];
                 if (gross < bet && shields > 0)
@@ -270,7 +239,7 @@ namespace Luna
                 }
 
                 p.gross = gross;
-                if (g.table == 1)
+                if (Kind(g.table) == 1)
                 {
                     p.cards = g.cards;
                     p.dealer = g.dealer;
@@ -305,7 +274,8 @@ namespace Luna
             Pay(g, pay, g.cards + "  /  " + g.dealer);
         }
 
-        public static bool AtLift(Guest g) => Math.Abs(g.x) < 2.35f && g.z < -7.1f;
+        public static bool AtCashier(Guest g) => Math.Abs(g.x-14)<4.5f && Math.Abs(g.z-17)<3.5f;
+        public static bool AtBoss(Guest g) => Math.Abs(g.x)<3 && Math.Abs(g.z-16)<3.5f;
         public void Action(int id, int choice, int bet)
         {
             var g = team[id];
@@ -334,7 +304,7 @@ namespace Luna
 
             if (choice == 82 || choice == 83)
             {
-                if (!AtLift(g) || tickets < 2)
+                if (!AtBoss(g) || tickets < 2)
                     return;
                 tickets -= 2;
                 if (choice == 82)
@@ -346,7 +316,7 @@ namespace Luna
 
             if (choice == 80)
             {
-                if (!AtLift(g))
+                if (!AtCashier(g))
                     return;
                 int n = Math.Min(bank, debt);
                 bank -= n;
@@ -361,9 +331,9 @@ namespace Luna
                 return;
             if (g.stake > 0)
             {
-                if (t != 1 || tables[1].Moving || tables[1].owner != id)
+                if (t != g.table || tables[g.table].Moving || tables[g.table].owner != id)
                     return;
-                var hand = tables[1];
+                var hand = tables[g.table];
                 hand.added = 0;
                 if (choice == 1)
                 {
@@ -387,34 +357,37 @@ namespace Luna
                 g.table = t;
                 charge = 22;
                 cell++;
-                Pay(g, 75, "ЭНЕРГИЯ  " + cell);
+                Pay(g, 75, "ЧАЕВЫЕ  " + cell);
                 return;
             }
 
-            if ((bet != 20 && bet != 50 && bet != 100) || bet > bank || choice < 0 || choice > (t == 0 ? 38 : t == 3 ? 2 : 0))
+            if (Multiplier(t)>1 && progress<3) return;
+            int kind=Kind(t);
+            if ((bet != 20 && bet != 50 && bet != 100) || bet * Multiplier(t) > bank || choice < 0 || choice > (kind == 0 ? 38 : kind == 3 ? 2 : 0))
                 return;
             if (tables[t].Busy)
                 return;
+            bet *= Multiplier(t);
             var play = new Play
             {
                 owner = id,
                 turn = tables[t].turn + 1,
                 bet = bet,
                 gross = -1,
-                duration = t == 0 ? 3.25f : t == 1 ? 1.24f : t == 2 ? 2.28f : 1.56f
+                duration = kind == 0 ? 3.25f : kind == 1 ? 1.24f : kind == 2 ? 2.28f : 1.56f
             };
             tables[t] = play;
             g.table = t;
             bank -= bet;
             g.stake = bet;
-            if (t == 0)
+            if (kind == 0)
             {
                 int n = rng.Next(37);
                 play.a = n;
                 bool red = Red(n);
                 Pay(g, choice >= 2 ? (choice - 2 == n ? bet * 36 : 0) : n != 0 && red == (choice == 0) ? bet * 2 : 0, n + (n == 0 ? " ZERO" : red ? " RED" : " BLACK"));
             }
-            else if (t == 1)
+            else if (kind == 1)
             {
                 g.cards = "" + Draw() + Draw();
                 g.dealer = "" + Draw();
@@ -426,7 +399,7 @@ namespace Luna
                 if (Score(g.cards) == 21)
                     Finish(g);
             }
-            else if (t == 2)
+            else if (kind == 2)
             {
                 int a = rng.Next(6), b = rng.Next(6), c = rng.Next(6);
                 play.a = a;

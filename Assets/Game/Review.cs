@@ -39,6 +39,14 @@ namespace Luna
             menu = false;
             Begin();
             yield return SaveFrame("02-Hall");
+            float[] xs={0,-14,11,-14,0,14,-14,14};
+            float[] zs={-8,-8,-8,10,10,10,-19,-19};
+            for(int i=0;i<xs.Length;i++)
+            {
+                Me.x=xs[i]; Me.z=zs[i]; yaw=i==2?24:0; pitch=-5;
+                yield return SaveFrame("Room-"+i);
+            }
+            pitch=5;
             for (int table = 0; table < 5; table++)
             {
                 Me.x = Orbit.X[table];
@@ -83,4 +91,3 @@ namespace Luna
     }
 }
 #endif
-
