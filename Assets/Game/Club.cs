@@ -1,0 +1,165 @@
+﻿#if UNITY_5_3_OR_NEWER
+using System;
+using System.Text;
+using UnityEngine;
+using V=System.Numerics.Vector3;
+namespace Luna {
+public partial class Club : MonoBehaviour {
+ Orbit game=new Orbit();
+ Wire wire;
+ int seat=-1,watch=-1,stake=20,number=7;
+ bool joining,menu=true,playing,atTable;
+ string host="127.0.0.1",code="",notice="";
+ float yaw,pitch=5,sendIn,joinTime;
+ Vector2 pad,origin;
+ int left=-1,right=-1;
+ Vector3 eye;
+ Camera cam;
+ Material velvet;
+ readonly Transform[] actors=new Transform[6],arms=new Transform[6],boots=new Transform[12];
+ readonly int[] seen=new int[6];
+ readonly float[] walk=new float[6];
+ readonly string[] calls={"ЛИС","ИСКРА","НОВА","ЗЕФИР","КОМЕТА","ПИК"};
+ readonly int[] colors={Hall.Rose,Hall.Mint,Hall.Gold,0xab83ff,0x6abaff,0xff8246};
+ Guest Me=>seat<0?null:game.team[seat];
+ [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+ static void Launch(){new GameObject("Luna").AddComponent<Club>();}
+ static Vector3 To(V v)=>new Vector3(v.X,v.Y,v.Z);
+ static Color32 Tone(int c)=>new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
+ Transform MeshObject(string label,Hall h,Transform parent=null){
+ var obj=new GameObject(label);obj.transform.SetParent(parent,false);
+ var mesh=new Mesh();int n=h.faces.Count*3;
+ if(n>65535)mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+ var pts=new Vector3[n];var tint=new Color32[n];var idx=new int[n];int j=0;
+ foreach(var f in h.faces){pts[j]=To(f.a);pts[j+1]=To(f.b);pts[j+2]=To(f.c);
+ for(int i=0;i<3;i++,j++){idx[j]=j;tint[j]=Tone(f.rgb);}}
+ mesh.vertices=pts;mesh.colors32=tint;mesh.triangles=idx;mesh.RecalculateBounds();
+ obj.AddComponent<MeshFilter>().sharedMesh=mesh;obj.AddComponent<MeshRenderer>().sharedMaterial=velvet;
+ return obj.transform;
+ }
+ void BuildGuest(int id){
+ int color=colors[id];var h=new Hall();
+ h.Ring(V.UnitY*.05f,.38f,0,0,Hall.Ink,16);
+ h.Ring(V.UnitY*.49f,.26f,0,.6f,color,12);
+ h.Ring(V.UnitY*.71f,.275f,0,.09f,Hall.Dark,12);
+ h.Ring(V.UnitY*1.09f,.31f,0,.08f,Hall.Gold,16);
+ h.Box(Hall.P(0,1.45f,0),.74f,.57f,.62f,color);
+ h.Box(Hall.P(0,1.46f,.32f),.67f,.36f,.08f,Hall.Ink);
+ for(int k=-1;k<=1;k+=2){
+ h.Box(Hall.P(k*.145f,1.47f,.37f),.062f,.135f,.025f,Hall.Ice);
+ h.Box(Hall.P(k*.27f,1.78f,0),.13f,.19f,.17f,Hall.Gold);
+ h.Box(Hall.P(k*.39f,1.46f,0),.075f,.28f,.27f,Hall.Dark);}
+ h.Box(Hall.P(-.345f,.87f,0),.14f,.45f,.19f,color);
+ h.Box(Hall.P(-.345f,.62f,0),.17f,.16f,.21f,Hall.Gold);
+ actors[id]=MeshObject(calls[id],h);
+ var arm=new Hall();arm.Box(Hall.P(0,-.22f,0),.15f,.44f,.19f,color);arm.Box(Hall.P(0,-.48f,0),.17f,.16f,.21f,Hall.Gold);
+ arms[id]=MeshObject("Wave",arm,actors[id]);arms[id].localPosition=new Vector3(.35f,1.1f,0);
+ for(int i=0;i<2;i++){
+ var foot=new Hall();foot.Box(Hall.P(0,-.24f,0),.17f,.48f,.2f,Hall.Dark);foot.Box(Hall.P(0,-.43f,.045f),.2f,.16f,.3f,color);
+ boots[id*2+i]=MeshObject("Boot",foot,actors[id]);boots[id*2+i].localPosition=new Vector3(i*.27f-.135f,.53f,0);}
+ actors[id].gameObject.SetActive(false);
+ }
+ void Start(){
+ Application.targetFrameRate=60;Screen.orientation=ScreenOrientation.LandscapeLeft;
+ Screen.sleepTimeout=SleepTimeout.NeverSleep;
+ host=PlayerPrefs.GetString("host",host);
+ if(Camera.main!=null)Camera.main.gameObject.SetActive(false);
+ cam=new GameObject("Eye").AddComponent<Camera>();cam.gameObject.AddComponent<AudioListener>();
+ cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=Tone(0x100d2a);cam.nearClipPlane=.04f;cam.farClipPlane=50;cam.fieldOfView=65;
+ velvet=new Material(Resources.Load<Shader>("Velvet"));
+ var h=new Hall();h.Construct();MeshObject("Night terminal",h);
+ for(int i=0;i<6;i++)BuildGuest(i);
+ SetupAudio();LobbyCamera();
+ }
+ void LobbyCamera(){
+ cam.transform.position=new Vector3(0,1.63f,-5.6f);
+ cam.transform.rotation=Quaternion.Euler(3,Mathf.Sin(Time.time*.21f)*6,0);}
+ void Connect(bool create){
+ notice="";joining=true;joinTime=Time.time;PlayerPrefs.SetString("host",host.Trim());
+ wire=new Wire(host.Trim(),create?"":code.Trim());
+ }
+ void Exit(string reason=""){
+ Mute();wire?.Dispose();wire=null;seat=watch=-1;game=new Orbit();code="";menu=true;joining=playing=atTable=false;notice=reason;
+ foreach(var a in actors)a.gameObject.SetActive(false);
+ }
+ void OnDestroy(){Mute();wire?.Dispose();}
+ void Network(){
+ if(wire==null)return;
+ if(wire.closed||(joining&&Time.time-joinTime>9)){Exit("Проверьте адрес, код и свободные места");return;}
+ while(wire.incoming.TryDequeue(out var packet)){
+ if(packet[0]==1){seat=packet[1]-48;code=Encoding.ASCII.GetString(packet,2,6);}
+ if(packet[0]==6){game=Orbit.Read(Wire.Body(packet));joining=menu=false;}
+ if(packet[0]>=10&&packet[0]<16)ReceiveVoice(packet);
+ }
+ }
+ void Begin(){
+ if(wire==null)game.Start(seat,true);else wire.Send(4,Array.Empty<byte>());
+ }
+ void Act(int action){
+ if(wire==null)game.Action(seat,action,stake);else wire.Send(3,new[]{(byte)action,(byte)stake});
+ }
+ void Touches(){
+ pad=Vector2.zero;
+ bool hasLeft=false,hasRight=false;
+ for(int i=0;i<Input.touchCount;i++){
+ var t=Input.GetTouch(i);
+ if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled)continue;
+ if(t.phase==TouchPhase.Began){
+ if(t.position.x<Screen.width*.4f&&t.position.y<Screen.height*.54f&&left<0){left=t.fingerId;origin=t.position;}
+ else if(t.position.x>Screen.width*.4f&&right<0){right=t.fingerId;}}
+ if(t.fingerId==left){hasLeft=true;pad=Vector2.ClampMagnitude((t.position-origin)/(Screen.height*.115f),1);}
+ if(t.fingerId==right){hasRight=true;Turn(t.deltaPosition*125/Screen.height);}
+ }
+ if(!hasLeft)left=-1;if(!hasRight)right=-1;
+ if(Input.touchCount==0){
+ pad=Vector2.ClampMagnitude(new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0)),1);
+ if(Input.GetMouseButton(1))Turn(new Vector2(Input.GetAxis("Mouse X"),Input.GetAxis("Mouse Y"))*3);
+ }
+ }
+ void Turn(Vector2 delta){yaw=(yaw+delta.x)%360;pitch=Mathf.Clamp(pitch-delta.y,-58,72);}
+ void Update(){
+ Network();if(menu){LobbyCamera();return;}
+ if(wire==null)game.Tick(Time.deltaTime);
+ if(Me==null)return;
+ if(game.phase!=1){
+ playing=false;Mute();LobbyCamera();
+ if(wire!=null&&(sendIn-=Time.deltaTime)<0){sendIn=2;wire.Input(0,0,0);}
+ return;}
+ if(!playing){playing=true;watch=-1;atTable=false;pitch=5;yaw=0;sendIn=0;eye=new Vector3(Me.x,1.65f,Me.z);Array.Clear(seen,0,6);}
+ if(watch>=0&&game.team[watch]==null)watch=-1;
+ pad=Vector2.zero;
+ if(!atTable&&watch<0)Touches();else left=right=-1;
+ Vector3 move=Quaternion.Euler(0,yaw,0)*new Vector3(pad.x,0,pad.y);
+ if(wire==null)Orbit.Move(Me,move.x,move.z,yaw,Time.deltaTime);
+ else if((sendIn-=Time.deltaTime)<=0){sendIn=.047f;wire.Input(move.x,move.z,yaw);}
+ if(Input.GetKeyDown(KeyCode.E)&&Orbit.Near(Me.x,Me.z)>=0)atTable=!atTable;
+ var focus=watch<0?Me:game.team[watch];
+ float blend=1-Mathf.Exp(-19*Time.deltaTime);
+ eye=Vector3.Lerp(eye,new Vector3(focus.x,1.65f,focus.z),blend);
+ cam.transform.position=eye;
+ int near=Orbit.Near(focus.x,focus.z);
+ if(atTable&&near<0)atTable=false;
+ var rot=Quaternion.Euler(pitch,watch<0?yaw:focus.yaw,0);
+ if((atTable||watch>=0)&&near>=0)rot=Quaternion.LookRotation(new Vector3(Orbit.X[near],1.07f,Orbit.Z[near])-eye);
+ cam.transform.rotation=Quaternion.Slerp(cam.transform.rotation,rot,blend);
+ for(int i=0;i<6;i++){
+ var g=game.team[i];var a=actors[i];bool visible=g!=null&&i!=seat&&i!=watch;
+ if(a.gameObject.activeSelf!=visible)a.gameObject.SetActive(visible);
+ if(g==null)continue;
+ if(seen[i]!=g.serial){seen[i]=g.serial;if(g.serial>0)Feedback(g,i);}
+ if(!visible)continue;
+ Vector3 target=new Vector3(g.x,0,g.z);
+ float speed=Mathf.Clamp01((target-a.position).magnitude*6);walk[i]+=Time.deltaTime*speed*11;
+ float step=Mathf.Sin(walk[i])*speed;
+ bool emote=g.gesture>0;float beat=Mathf.Sin(Time.time*12);
+ target.y=Mathf.Abs(step)*.06f+(emote&&g.pose==1?Mathf.Abs(beat)*.43f:0);
+ a.position=Vector3.Lerp(a.position,target,blend);
+ a.rotation=Quaternion.Slerp(a.rotation,Quaternion.Euler(0,g.yaw+(emote&&g.pose==2?g.gesture*360:0),0),blend);
+ arms[i].localRotation=Quaternion.Euler(step*28,0,emote?140+beat*35:8);
+ for(int k=0;k<2;k++)boots[i*2+k].localRotation=Quaternion.Euler(step*(k==0?31:-31),0,0);
+ }
+ VoiceUpdate();
+ }
+}
+}
+#endif
