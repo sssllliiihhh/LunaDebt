@@ -1,121 +1,410 @@
 ﻿using System;
 using System.IO;
-namespace Luna {
-public sealed class Guest {
- public float x,z,yaw,gesture,wait;
- public int pose,table=-1,delta,serial,stake;
- public string result="",cards="",dealer="";
- public float handTime;
- public Guest(int i){x=(i%3-1)*1.3f;z=-6-i/3*1.4f;}
-}
-public sealed class Orbit {
- public static readonly float[] X={-4,4,-6,6,0};
- public static readonly float[] Z={3,3,-2,-2,7};
- public static readonly float[] Radius={1.8f,1.8f,1.25f,1.25f,1};
- public static readonly string[] Names={"РУЛЕТКА","БЛЭКДЖЕК","ОРБИТЫ","КОСТИ","РЕАКТОР"};
- public readonly Guest[] team=new Guest[6];
- public int beacon=-1,collector=-1; public float bonus;
- public int bank=600,debt=1250,phase,flux,cell=0,round=1;
- public float seconds=240,shift=30,charge;
- readonly Random rng;
- public Orbit(int seed=-1){rng=seed<0?new Random():new Random(seed);}
- public int Count {get{int n=0;foreach(var g in team)if(g!=null)n++;return n;}}
- public int Leader=>Array.FindIndex(team,g=>g!=null);
- public int Add(){int i=Array.IndexOf(team,null);if(i>=0)team[i]=new Guest(i);return i;}
- public void Leave(int id){var g=team[id];if(g!=null&&g.stake>0)Finish(g);team[id]=null;}
- public void Start(int id,bool solo=false){
- if(id!=Leader||phase==1||(!solo&&Count<2))return;
- if(phase==2)round++;else round=1;
- beacon=rng.Next(4);collector=-1;bonus=0;bank=600;debt=1250+150*(round-1);seconds=240;charge=flux=cell=0;shift=30;phase=1;
- for(int i=0;i<6;i++)if(team[i]!=null)team[i]=new Guest(i);
- }
- public static float Dist(float x,float z,int t){x-=X[t];z-=Z[t];return (float)Math.Sqrt(x*x+z*z);}
- public static int Near(float x,float z){for(int i=0;i<X.Length;i++)if(Dist(x,z,i)<Radius[i]+1.65f)return i;return -1;}
- public static void Move(Guest g,float dx,float dz,float yaw,float dt){
- if(float.IsNaN(dx+dz+yaw)||Math.Abs(dx)>1||Math.Abs(dz)>1||Math.Abs(yaw)>100000)return;
- float s=4.7f*Math.Min(dt,.2f)/Math.Max(1,(float)Math.Sqrt(dx*dx+dz*dz));
- float x=g.x+dx*s,z=g.z+dz*s;
- for(int i=0;i<X.Length;i++){
- float d=Dist(x,z,i);if(d<Radius[i]&&d>0){x=X[i]+(x-X[i])*Radius[i]/d;z=Z[i]+(z-Z[i])*Radius[i]/d;}
- }
- g.x=Math.Max(-8.4f,Math.Min(8.4f,x));g.z=Math.Max(-9,Math.Min(9,z));g.yaw=yaw%360;
- }
- public void Tick(float dt){
- if(phase!=1)return;
- bonus-=dt;seconds-=dt;shift-=dt;charge=Math.Max(0,charge-dt);
- if(shift<=0){shift=30;beacon=rng.Next(4);flux=rng.Next(1,5);if(flux==3)seconds+=10;if(flux==4)bank+=60;}
- foreach(var g in team)if(g!=null){
- g.wait-=dt;g.gesture-=dt;
- if(g.stake>0&&((g.handTime-=dt)<=0||seconds<=0))Finish(g);
- }
- if(debt<=0)phase=2;else if(seconds<=0)phase=3;
- }
- public static bool Red(int n)=>n>0&&Array.IndexOf(new[]{1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36},n)>=0;
- public static int Score(string cards){int v=0,a=0;foreach(char c in cards){if(c=='A')a++;v+=c=='A'?11:c>='2'&&c<='9'?c-'0':10;}while(v>21&&a-->0)v-=10;return v;}
- char Draw()=>"A23456789TJQK"[rng.Next(13)];
- void Pay(Guest g,int gross,string msg){
- int bet=g.stake;
- if(gross>bet&&flux==1)gross+=(gross-bet)/2;
- if(gross==0&&flux==2)gross=bet/2;
- bank+=gross;g.delta=gross-bet;g.stake=0;g.serial++;g.result=msg;g.wait=1.45f;
- }
- void Finish(Guest g){
- int me=Score(g.cards);
- while(me<=21&&Score(g.dealer)<17)g.dealer+=Draw();
- int d=Score(g.dealer);
- bool nat=me==21&&g.cards.Length==2,house=d==21&&g.dealer.Length==2;
- int pay=me>21?0:house?(nat?g.stake:0):nat?g.stake*5/2:d>21||me>d?2*g.stake:me==d?g.stake:0;
- Pay(g,pay,g.cards+"  /  "+g.dealer);
- }
- public void Action(int id,int choice,int bet){
- var g=team[id];if(phase!=1||g==null)return;
- if(choice>=90&&choice<=92){g.pose=choice-90;g.gesture=2;return;}
- if(choice==81){
- if(beacon<0)return;
- float x=g.x-(beacon%2==0?-6:6),z=g.z-(beacon<2?-7:7);
- if(x*x+z*z>3.24f)return;
- bank+=35;collector=id;beacon=-1;bonus=3;return;
- }
- if(choice==80){int n=Math.Min(bank,debt);bank-=n;debt-=n;if(debt==0)phase=2;return;}
- int t=Near(g.x,g.z);if(t<0||g.wait>0)return;
- if(g.stake>0){
- if(t!=1)return;
- if(choice==1){g.cards+=Draw();if(Score(g.cards)>=21)Finish(g);}
- else if(choice==2)Finish(g);return;
- }
- if(t==4){
- if(charge>0)return;
- g.table=t;charge=22;cell++;Pay(g,75,"ЭНЕРГИЯ  "+cell);return;
- }
- if((bet!=20&&bet!=50&&bet!=100)||bet>bank||choice<0||choice>(t==0?38:t==3?2:0))return;
- g.table=t;bank-=bet;g.stake=bet;
- if(t==0){
- int n=rng.Next(37);bool red=Red(n);
- Pay(g,choice>=2?(choice-2==n?bet*36:0):n!=0&&red==(choice==0)?bet*2:0,n+(n==0?" ZERO":red?" RED":" BLACK"));
- }else if(t==1){
- g.cards=""+Draw()+Draw();g.dealer=""+Draw();g.handTime=18;g.result="";
- if(Score(g.cards)==21)Finish(g);
- }else if(t==2){
- int a=rng.Next(6),b=rng.Next(6),c=rng.Next(6);
- Pay(g,bet*(a==b&&b==c?12:a==b||a==c||b==c? (a==b?2:1):0),a+"   "+b+"   "+c);
- }else{
- int a=rng.Next(1,7),b=rng.Next(1,7),n=a+b;
- Pay(g,choice==2?(n==7?6*bet:0):n!=7&&(choice==0)==(n<7)?2*bet:0,a+" + "+b+" = "+n);
- }
- }
- public byte[] Pack(){
- using(var m=new MemoryStream())using(var w=new BinaryWriter(m)){
- w.Write(beacon);w.Write(collector);w.Write(bonus);w.Write(bank);w.Write(debt);w.Write(phase);w.Write(flux);w.Write(cell);w.Write(round);w.Write(seconds);w.Write(shift);w.Write(charge);
- foreach(var g in team){w.Write(g!=null);if(g==null)continue;
- w.Write(g.x);w.Write(g.z);w.Write(g.yaw);w.Write(g.gesture);w.Write(g.wait);w.Write(g.pose);w.Write(g.table);w.Write(g.delta);w.Write(g.serial);w.Write(g.stake);w.Write(g.result);w.Write(g.cards);w.Write(g.dealer);w.Write(g.handTime);}
- return m.ToArray();}
- }
- public static Orbit Read(byte[] b){
- using(var r=new BinaryReader(new MemoryStream(b))){
- var o=new Orbit{beacon=r.ReadInt32(),collector=r.ReadInt32(),bonus=r.ReadSingle(),bank=r.ReadInt32(),debt=r.ReadInt32(),phase=r.ReadInt32(),flux=r.ReadInt32(),cell=r.ReadInt32(),round=r.ReadInt32(),seconds=r.ReadSingle(),shift=r.ReadSingle(),charge=r.ReadSingle()};
- for(int i=0;i<6;i++)if(r.ReadBoolean())o.team[i]=new Guest(i){x=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),gesture=r.ReadSingle(),wait=r.ReadSingle(),pose=r.ReadInt32(),table=r.ReadInt32(),delta=r.ReadInt32(),serial=r.ReadInt32(),stake=r.ReadInt32(),result=r.ReadString(),cards=r.ReadString(),dealer=r.ReadString(),handTime=r.ReadSingle()};
- return o;}
- }
-}
-}
 
+namespace Luna
+{
+    public sealed class Guest
+    {
+        public float x, z, yaw, gesture, wait;
+        public int pose, table = -1, delta, serial, stake;
+        public string result = "", cards = "", dealer = "";
+        public float handTime;
+        public Guest(int i)
+        {
+            x = (i % 3 - 1) * 1.3f;
+            z = -6 - i / 3 * 1.4f;
+        }
+    }
+
+    public sealed class Orbit
+    {
+        public static readonly float[] X =
+        {
+            -4,
+            4,
+            -6,
+            6,
+            0
+        };
+        public static readonly float[] Z =
+        {
+            3,
+            3,
+            -2,
+            -2,
+            7
+        };
+        public static readonly float[] Radius =
+        {
+            1.8f,
+            1.8f,
+            1.25f,
+            1.25f,
+            1
+        };
+        public static readonly string[] Names =
+        {
+            "РУЛЕТКА",
+            "БЛЭКДЖЕК",
+            "ОРБИТЫ",
+            "КОСТИ",
+            "РЕАКТОР"
+        };
+        public readonly Guest[] team = new Guest[6];
+        public int beacon = -1, collector = -1;
+        public float bonus;
+        public int bank = 600, debt = 1250, phase, flux, cell = 0, round = 1;
+        public float seconds = 240, shift = 30, charge;
+        readonly Random rng;
+        public Orbit(int seed = -1)
+        {
+            rng = seed < 0 ? new Random() : new Random(seed);
+        }
+
+        public int Count
+        {
+            get
+            {
+                int n = 0;
+                foreach (var g in team)
+                    if (g != null)
+                        n++;
+                return n;
+            }
+        }
+
+        public int Leader => Array.FindIndex(team, g => g != null);
+
+        public int Add()
+        {
+            int i = Array.IndexOf(team, null);
+            if (i >= 0)
+                team[i] = new Guest(i);
+            return i;
+        }
+
+        public void Leave(int id)
+        {
+            var g = team[id];
+            if (g != null && g.stake > 0)
+                Finish(g);
+            team[id] = null;
+        }
+
+        public void Start(int id, bool solo = false)
+        {
+            if (id != Leader || phase == 1 || (!solo && Count < 2))
+                return;
+            if (phase == 2)
+                round++;
+            else
+                round = 1;
+            beacon = rng.Next(4);
+            collector = -1;
+            bonus = 0;
+            bank = 600;
+            debt = 1250 + 150 * (round - 1);
+            seconds = 240;
+            charge = flux = cell = 0;
+            shift = 30;
+            phase = 1;
+            for (int i = 0; i < 6; i++)
+                if (team[i] != null)
+                    team[i] = new Guest(i);
+        }
+
+        public static float Dist(float x, float z, int t)
+        {
+            x -= X[t];
+            z -= Z[t];
+            return (float)Math.Sqrt(x * x + z * z);
+        }
+
+        public static int Near(float x, float z)
+        {
+            for (int i = 0; i < X.Length; i++)
+                if (Dist(x, z, i) < Radius[i] + 1.65f)
+                    return i;
+            return -1;
+        }
+
+        public static void Move(Guest g, float dx, float dz, float yaw, float dt)
+        {
+            if (float.IsNaN(dx + dz + yaw) || Math.Abs(dx) > 1 || Math.Abs(dz) > 1 || Math.Abs(yaw) > 100000)
+                return;
+            float s = 4.7f * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
+            float x = g.x + dx * s, z = g.z + dz * s;
+            for (int i = 0; i < X.Length; i++)
+            {
+                float d = Dist(x, z, i);
+                if (d < Radius[i] && d > 0)
+                {
+                    x = X[i] + (x - X[i]) * Radius[i] / d;
+                    z = Z[i] + (z - Z[i]) * Radius[i] / d;
+                }
+            }
+
+            g.x = Math.Max(-8.4f, Math.Min(8.4f, x));
+            g.z = Math.Max(-9, Math.Min(9, z));
+            g.yaw = yaw % 360;
+        }
+
+        public void Tick(float dt)
+        {
+            if (phase != 1)
+                return;
+            bonus -= dt;
+            seconds -= dt;
+            shift -= dt;
+            charge = Math.Max(0, charge - dt);
+            if (shift <= 0)
+            {
+                shift = 30;
+                beacon = rng.Next(4);
+                flux = rng.Next(1, 5);
+                if (flux == 3)
+                    seconds += 10;
+                if (flux == 4)
+                    bank += 60;
+            }
+
+            foreach (var g in team)
+                if (g != null)
+                {
+                    g.wait -= dt;
+                    g.gesture -= dt;
+                    if (g.stake > 0 && ((g.handTime -= dt) <= 0 || seconds <= 0))
+                        Finish(g);
+                }
+
+            if (debt <= 0)
+                phase = 2;
+            else if (seconds <= 0)
+                phase = 3;
+        }
+
+        public static bool Red(int n) => n > 0 && Array.IndexOf(new[] { 1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36 }, n) >= 0;
+        public static int Score(string cards)
+        {
+            int v = 0, a = 0;
+            foreach (char c in cards)
+            {
+                if (c == 'A')
+                    a++;
+                v += c == 'A' ? 11 : c >= '2' && c <= '9' ? c - '0' : 10;
+            }
+
+            while (v > 21 && a-- > 0)
+                v -= 10;
+            return v;
+        }
+
+        char Draw() => "A23456789TJQK"[rng.Next(13)];
+        void Pay(Guest g, int gross, string msg)
+        {
+            int bet = g.stake;
+            if (gross > bet && flux == 1)
+                gross += (gross - bet) / 2;
+            if (gross == 0 && flux == 2)
+                gross = bet / 2;
+            bank += gross;
+            g.delta = gross - bet;
+            g.stake = 0;
+            g.serial++;
+            g.result = msg;
+            g.wait = 1.45f;
+        }
+
+        void Finish(Guest g)
+        {
+            int me = Score(g.cards);
+            while (me <= 21 && Score(g.dealer) < 17)
+                g.dealer += Draw();
+            int d = Score(g.dealer);
+            bool nat = me == 21 && g.cards.Length == 2, house = d == 21 && g.dealer.Length == 2;
+            int pay = me > 21 ? 0 : house ? (nat ? g.stake : 0) : nat ? g.stake * 5 / 2 : d > 21 || me > d ? 2 * g.stake : me == d ? g.stake : 0;
+            Pay(g, pay, g.cards + "  /  " + g.dealer);
+        }
+
+        public void Action(int id, int choice, int bet)
+        {
+            var g = team[id];
+            if (phase != 1 || g == null)
+                return;
+            if (choice >= 90 && choice <= 92)
+            {
+                g.pose = choice - 90;
+                g.gesture = 2;
+                return;
+            }
+
+            if (choice == 81)
+            {
+                if (beacon < 0)
+                    return;
+                float x = g.x - (beacon % 2 == 0 ? -6 : 6), z = g.z - (beacon < 2 ? -7 : 7);
+                if (x * x + z * z > 3.24f)
+                    return;
+                bank += 35;
+                collector = id;
+                beacon = -1;
+                bonus = 3;
+                return;
+            }
+
+            if (choice == 80)
+            {
+                int n = Math.Min(bank, debt);
+                bank -= n;
+                debt -= n;
+                if (debt == 0)
+                    phase = 2;
+                return;
+            }
+
+            int t = Near(g.x, g.z);
+            if (t < 0 || g.wait > 0)
+                return;
+            if (g.stake > 0)
+            {
+                if (t != 1)
+                    return;
+                if (choice == 1)
+                {
+                    g.cards += Draw();
+                    if (Score(g.cards) >= 21)
+                        Finish(g);
+                }
+                else if (choice == 2)
+                    Finish(g);
+                return;
+            }
+
+            if (t == 4)
+            {
+                if (charge > 0)
+                    return;
+                g.table = t;
+                charge = 22;
+                cell++;
+                Pay(g, 75, "ЭНЕРГИЯ  " + cell);
+                return;
+            }
+
+            if ((bet != 20 && bet != 50 && bet != 100) || bet > bank || choice < 0 || choice > (t == 0 ? 38 : t == 3 ? 2 : 0))
+                return;
+            g.table = t;
+            bank -= bet;
+            g.stake = bet;
+            if (t == 0)
+            {
+                int n = rng.Next(37);
+                bool red = Red(n);
+                Pay(g, choice >= 2 ? (choice - 2 == n ? bet * 36 : 0) : n != 0 && red == (choice == 0) ? bet * 2 : 0, n + (n == 0 ? " ZERO" : red ? " RED" : " BLACK"));
+            }
+            else if (t == 1)
+            {
+                g.cards = "" + Draw() + Draw();
+                g.dealer = "" + Draw();
+                g.handTime = 18;
+                g.result = "";
+                if (Score(g.cards) == 21)
+                    Finish(g);
+            }
+            else if (t == 2)
+            {
+                int a = rng.Next(6), b = rng.Next(6), c = rng.Next(6);
+                Pay(g, bet * (a == b && b == c ? 12 : a == b || a == c || b == c ? (a == b ? 2 : 1) : 0), a + "   " + b + "   " + c);
+            }
+            else
+            {
+                int a = rng.Next(1, 7), b = rng.Next(1, 7), n = a + b;
+                Pay(g, choice == 2 ? (n == 7 ? 6 * bet : 0) : n != 7 && (choice == 0) == (n < 7) ? 2 * bet : 0, a + " + " + b + " = " + n);
+            }
+        }
+
+        public byte[] Pack()
+        {
+            using (var m = new MemoryStream())
+            using (var w = new BinaryWriter(m))
+            {
+                w.Write(beacon);
+                w.Write(collector);
+                w.Write(bonus);
+                w.Write(bank);
+                w.Write(debt);
+                w.Write(phase);
+                w.Write(flux);
+                w.Write(cell);
+                w.Write(round);
+                w.Write(seconds);
+                w.Write(shift);
+                w.Write(charge);
+                foreach (var g in team)
+                {
+                    w.Write(g != null);
+                    if (g == null)
+                        continue;
+                    w.Write(g.x);
+                    w.Write(g.z);
+                    w.Write(g.yaw);
+                    w.Write(g.gesture);
+                    w.Write(g.wait);
+                    w.Write(g.pose);
+                    w.Write(g.table);
+                    w.Write(g.delta);
+                    w.Write(g.serial);
+                    w.Write(g.stake);
+                    w.Write(g.result);
+                    w.Write(g.cards);
+                    w.Write(g.dealer);
+                    w.Write(g.handTime);
+                }
+
+                return m.ToArray();
+            }
+        }
+
+        public static Orbit Read(byte[] b)
+        {
+            using (var r = new BinaryReader(new MemoryStream(b)))
+            {
+                var o = new Orbit
+                {
+                    beacon = r.ReadInt32(),
+                    collector = r.ReadInt32(),
+                    bonus = r.ReadSingle(),
+                    bank = r.ReadInt32(),
+                    debt = r.ReadInt32(),
+                    phase = r.ReadInt32(),
+                    flux = r.ReadInt32(),
+                    cell = r.ReadInt32(),
+                    round = r.ReadInt32(),
+                    seconds = r.ReadSingle(),
+                    shift = r.ReadSingle(),
+                    charge = r.ReadSingle()
+                };
+                for (int i = 0; i < 6; i++)
+                    if (r.ReadBoolean())
+                        o.team[i] = new Guest(i)
+                        {
+                            x = r.ReadSingle(),
+                            z = r.ReadSingle(),
+                            yaw = r.ReadSingle(),
+                            gesture = r.ReadSingle(),
+                            wait = r.ReadSingle(),
+                            pose = r.ReadInt32(),
+                            table = r.ReadInt32(),
+                            delta = r.ReadInt32(),
+                            serial = r.ReadInt32(),
+                            stake = r.ReadInt32(),
+                            result = r.ReadString(),
+                            cards = r.ReadString(),
+                            dealer = r.ReadString(),
+                            handTime = r.ReadSingle()
+                        };
+                return o;
+            }
+        }
+    }
+}
