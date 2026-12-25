@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -28,14 +29,31 @@ public static class Departure
         PlayerSettings.productName = "Luna Debt";
         PlayerSettings.companyName = "Orbital Seven";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "games.orbitalseven.lunadebt");
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS, "games.orbitalseven.lunadebt");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "games.orbitalseven.lunadebt");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "games.orbitalseven.lunadebt");
         PlayerSettings.iOS.microphoneUsageDescription = "Голосовая связь с игроками в вашей комнате.";
         PlayerSettings.Android.forceInternetPermission = true;
-        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         AssetDatabase.SaveAssets();
+    }
+
+    [MenuItem("Luna/Capture playtest")]
+    public static void Capture()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        Prepare();
+        SessionState.SetBool("Luna.Capture", true);
+        EditorApplication.EnterPlaymode();
+    }
+
+    [MenuItem("Luna/Build Windows")]
+    public static void Windows()
+    {
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        Directory.CreateDirectory("Builds/Windows");
+        Build(BuildTarget.StandaloneWindows64, "Builds/Windows/LunaDebt.exe");
     }
 
     [MenuItem("Luna/Build Android APK")]

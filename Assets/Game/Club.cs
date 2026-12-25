@@ -143,6 +143,9 @@ namespace Luna
                 BuildGuest(i);
             SetupShow();
             SetupAudio();
+#if UNITY_EDITOR || (DEVELOPMENT_BUILD && UNITY_STANDALONE)
+            RunCaptureIfRequested();
+#endif
             LobbyCamera();
         }
 
@@ -392,4 +395,3 @@ namespace Luna
     }
 }
 #endif
-
