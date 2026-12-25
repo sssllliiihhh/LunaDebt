@@ -1,3 +1,64 @@
 ﻿using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text;
 using Luna;
-class Program {static void Main(){Console.WriteLine(typeof(Orbit));}}
+public sealed class Hub {
+ sealed class Room {public Orbit game=new Orbit();public string code;}
+ sealed class Peer {public Wire link;public Room room;public int id;public float x,z,yaw,age,quiet;}
+ readonly Dictionary<string,Room> rooms=new Dictionary<string,Room>();
+ readonly List<Peer> peers=new List<Peer>();
+ readonly Random rng=new Random();
+ readonly TcpListener listener=new TcpListener(IPAddress.Any,Wire.Port);
+ public volatile bool stop;
+ public Hub(){listener.Start();}
+ void Join(Peer p,string key){
+ if(key==""){
+ do{key=rng.Next(100000,1000000).ToString();}while(rooms.ContainsKey(key));
+ rooms[key]=new Room{code=key};
+ }
+ if(!rooms.TryGetValue(key,out var room)||room.game.Count>=6){p.link.Dispose();return;}
+ p.id=room.game.Add();p.room=room;
+ p.link.Send(1,Encoding.ASCII.GetBytes(p.id+key));
+ }
+ void Process(Peer p,float dt){
+ p.age+=dt;p.quiet+=dt;
+ int audio=0;
+ while(p.link.incoming.TryDequeue(out var b)){
+ if(p.room==null){if(b[0]!=1||b.Length>7){p.link.Dispose();return;}Join(p,Encoding.ASCII.GetString(Wire.Body(b)));continue;}
+ var game=p.room.game;
+ switch(b[0]){
+ case 2 when b.Length==13:p.x=BitConverter.ToSingle(b,1);p.z=BitConverter.ToSingle(b,5);p.yaw=BitConverter.ToSingle(b,9);p.quiet=0;break;
+ case 3 when b.Length==3:game.Action(p.id,b[1],b[2]);break;
+ case 4:game.Start(p.id);break;
+ case 5 when b.Length==641&&audio++<3:
+ foreach(var q in peers)if(q!=p&&q.room==p.room)q.link.Send((byte)(10+p.id),Wire.Body(b));break;
+ }
+ }
+ if(p.room==null){if(p.age>6)p.link.Dispose();return;}
+ if(p.quiet<.35f&&p.room.game.phase==1)Orbit.Move(p.room.game.team[p.id],p.x,p.z,p.yaw,dt);
+ }
+ public void Run(){
+ var sw=Stopwatch.StartNew();float sync=0;
+ try{while(!stop){
+ float dt=(float)sw.Elapsed.TotalSeconds;sw.Restart();
+ if(listener.Pending()&&peers.Count<128)peers.Add(new Peer{link=new Wire(listener.AcceptTcpClient())});
+ for(int i=peers.Count-1;i>=0;i--){
+ var p=peers[i];
+ if(!p.link.closed)Process(p,dt);
+ if(p.link.closed){peers.RemoveAt(i);if(p.room!=null){p.room.game.Leave(p.id);if(p.room.game.Count==0)rooms.Remove(p.room.code);}}
+ }
+ sync-=dt;
+ foreach(var r in rooms.Values){
+ r.game.Tick(dt);
+ if(sync<=0){var data=r.game.Pack();foreach(var p in peers)if(p.room==r)p.link.Send(6,data);}
+ }
+ if(sync<=0)sync=.06f;
+ Thread.Sleep(10);
+ }}finally{listener.Stop();foreach(var p in peers)p.link.Dispose();}
+ }
+ public static void Main(){var h=new Hub();Console.WriteLine("LUNA / TCP "+Wire.Port);h.Run();}
+}
