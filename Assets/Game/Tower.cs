@@ -22,9 +22,9 @@ namespace Luna
         public int destination;
         public const float DriveTime=4.5f,LiftTime=2.2f;
         public bool Transit => route==Stop.Outbound || route==Stop.Lift || route==Stop.Descent || route==Stop.Return;
-        public bool AtCar(Guest g) => Math.Abs(g.x)<4.4f && (route==Stop.Home?g.z>3:route==Stop.Pickup && g.z< -4);
-        public bool AtShop(Guest g) => route==Stop.Home && g.x< -1.55f && Math.Abs(g.z+2)<1.95f;
-        public bool AtLift(Guest g) => route==Stop.Casino?AtElevator(g):route==Stop.Entrance && Math.Abs(g.x)<2.7f && g.z>4;
+        public bool AtCar(Guest g) => Math.Abs(g.x)<4.4f && (route==Stop.Home?g.z>3 && g.z<9.3f:route==Stop.Pickup && g.z< -4 && g.z> -10.3f);
+        public bool AtShop(Guest g) => route==Stop.Home && g.x> -5.6f && g.x< -1.55f && Math.Abs(g.z+2)<1.95f;
+        public bool AtLift(Guest g) => route==Stop.Casino?AtElevator(g):route==Stop.Entrance && Math.Abs(g.x)<2.7f && g.z>4 && g.z<6.1f;
         public int Boarded
         {
             get {int n=0;foreach(var g in team)if(g!=null && g.seated)n++;return n;}
@@ -86,12 +86,23 @@ namespace Luna
         bool Solid(float x,float z)
         {
             if(route==Stop.Casino)return Floor.Blocked(x,z);
-            if(Math.Abs(x)>5.45f || Math.Abs(z)>7.35f)return true;
-            if(route==Stop.Home)
-                return (Math.Abs(z-1)<.56f && Math.Abs(x)>1.52f) ||
-                    (x< -3.34f && Math.Abs(z+2)<1.72f) || (x>BedX-1.32f && z<BedZ+2.62f) ||
-                    (Math.Abs(x)<4.5f && z>4.68f);
-            return (Math.Abs(x)<4.5f && z< -5.7f) || z>5.95f;
+            float a=Math.Abs(x);
+            if(Math.Max(a,Math.Abs(z))>14.25f)return true;
+            bool home=route==Stop.Home;
+            float front=home?z:-z;
+            if(a<4.4f && Math.Abs(front-(home?6.25f:7.2f))<1.49f)return true;
+            if(Math.Abs(a-6)<.58f && front>(home?4.38f:5.9f) && front<8.6f)return true;
+            if(a>3.9f && a<6.7f && Math.Abs(front-8.1f)<.65f)return true;
+            if(home)
+                return (Math.Abs(z-1)<.56f && a>1.52f && a<6.55f) ||
+                    (Math.Abs(a-6)<.59f && z> -8.56f && z<1.5f) ||
+                    (a<6.55f && Math.Abs(z+8)<.55f) ||
+                    (x< -3.34f && x> -5.8f && Math.Abs(z+2)<1.72f) ||
+                    (x>BedX-1.32f && x<5.8f && z<BedZ+2.62f && z> -7.8f);
+            return (a>5.45f && a<6.56f && z> -3.45f && z<7.55f) ||
+                (Math.Abs(a-5.48f)<.8f && z> -2.8f && z<6) ||
+                (a<7.93f && z>5.95f && z<7.76f) ||
+                (a<4.76f && z>=7.76f && z<9.66f);
         }
 
         public sealed class Visitor

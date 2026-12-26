@@ -70,12 +70,12 @@ namespace Luna
                     }
                 }
             }
-            // Match the physical limits of the courtyard and the casino drop-off.
+            // Leave space around the ends of both fences.
             for(int s=-1;s<=1;s+=2)
             {
                 float x=6.04f*s;
                 int rail=casino?0x38263c:0x64402e;
-                float start=casino?2.94f:1.13f;
+                float start=casino?6.32f:4.8f;
                 h.Box(P(x,.25f,side*(start+8)/2),.34f,.54f,8-start,rail);
                 h.Box(P(x,1.12f,side*(start+8)/2),.17f,.12f,8-start,casino?Gold:0x986345);
                 for(float z=start;z<8;z+=casino?.41f:.28f)
@@ -156,11 +156,6 @@ namespace Luna
             h.Box(P(-4.55f,1.31f,-2),1,.5f,1.5f,0x243742);
             for(int i=-1;i<=1;i+=2)h.Box(P(-4.54f,1.31f,-2+i*.49f),1.03f,.55f,.09f,Gold);
             h.Box(P(-4.56f,2,-2),.1f,.72f,2.97f,Ink);
-            for(int j=-4;j<=4;j++)
-            {
-                h.Box(P(j*1.45f,.84f,9),1.32f,1.7f,.18f,wood);
-                h.Box(P(j*1.45f,.9f,8.87f),.11f,2,.11f,plank);
-            }
             Neighbourhood(h,false);
             var home=MeshObject("Old boarding house",h);
             home.position=Cottage;
@@ -192,9 +187,11 @@ namespace Luna
                     h.Box(col+P(-s*.4f,2.75f,0),.09f,2.2f,.12f,Mint);
                 }
             }
+            Portico(h);
             Neighbourhood(h,true);
             var hall=MeshObject("Grand Royale entrance",h);
             hall.position=Lobby;
+            BackLane(hall);
             Inscription(hall,"GRAND   ROYALE",new Vector3(0,5.5f,6.21f),.534f,Gold);
             Inscription(hall,"Л И Ф Т",new Vector3(0,4.73f,6.2f),.35f,Mint);
             Inscription(hall,"ЛИМУЗИН",new Vector3(0,2.36f,-7),.34f,Gold).transform.localRotation=Quaternion.Euler(0,180,0);
@@ -264,6 +261,109 @@ namespace Luna
             gateL=MeshObject("Lift doors",h);
             gateL.position=Cabin+Vector3.forward*3;
             gateR=Instantiate(gateL);
+        }
+
+        readonly Transform[] blankets=new Transform[2];
+        static void Portico(Hall h)
+        {
+            h.Box(P(0,6.27f,1.84f),13.6f,.58f,11.1f,0x382039);
+            h.Box(P(0,6.61f,1.84f),13.9f,.13f,11.4f,Gold);
+            h.Box(P(0,6.78f,1.84f),13.65f,.25f,11.2f,Ink);
+            h.Box(P(0,6.19f,-3.73f),13.6f,.052f,.05f,Mint);
+            for(int i=-1;i<=1;i++)
+            {
+                V p=P(0,5.96f,1.7f+i*3.03f);
+                h.Box(p,9.95f,.07f,2.83f,0x71324a);
+                h.Box(p-U*.039f,9.74f,.05f,2.64f,0x28192e);
+                h.Ring(p-U*.093f,1.16f,1.1f,.026f,Gold,32);
+                h.Ring(p-U*.112f,.87f,.8f,.051f,0xffe5b3,32);
+                h.Ring(p-U*.154f,.48f,0,.13f,Gold,16);
+                h.Ring(p-U*.24f,.36f,0,.1f,0xffefc3,16);
+                for(int k=-1;k<=1;k+=2)h.Box(p+P(k*4.34f,-.084f,0),.078f,.05f,2.4f,Mint);
+            }
+            // Set back the upper floors from the entrance canopy.
+            h.Box(P(0,10.26f,2.6f),12.8f,6.8f,9.4f,0x35192f);
+            for(int i=0;i<5;i++)
+            {
+                float y=7.58f+1.31f*i;
+                h.Box(P(0,y+.59f,2.6f),13.12f,.12f,9.68f,0x995138);
+                for(int j=-4;j<=4;j++)
+                    for(int k=-1;k<=1;k+=2)
+                    {
+                        int pane=(i*7+j*3+k)%4==0?0xec9d58:0x443555;
+                        h.Box(P(j*1.35f,y,2.6f+k*4.71f),.94f,.86f,.06f,pane);
+                        if(Mathf.Abs(j)<4)h.Box(P(k*6.41f,y,2.6f+j*1.26f),.06f,.86f,.87f,pane);
+                    }
+            }
+            h.Box(P(0,13.86f,2.6f),13.45f,.23f,10,Gold);
+            h.Box(P(0,14.12f,2.6f),13.2f,.31f,9.83f,Ink);
+            for(int k=-1;k<=1;k+=2)
+            {
+                h.Box(P(k*5.98f,3.36f,7.31f),.17f,6.75f,.14f,0x716369);
+                h.Box(P(k*3.2f,3.15f,7.45f),1.18f,.16f,.49f,Ink);
+                h.Box(P(k*3.2f,3.06f,7.47f),1,.053f,.36f,0xffcb81);
+                for(int j=0;j<4;j++)
+                    h.Box(P(k*5.1f,2.41f+j*.13f,7.29f),.94f,.084f,.12f,0x746573);
+            }
+            V bin=P(0,0,8.28f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                for(int k=-1;k<=1;k+=2)h.Ring(bin+P(.96f*s,0,k*.44f),.119f,0,.21f,Ink,8);
+                h.Box(bin+P(s*1.25f,1,0),.22f,.13f,.74f,0x79887a);
+                h.Box(bin+P(s*.61f,1.49f,0),1.19f,.15f,1.44f,0x182825);
+                for(int i=0;i<4;i++)h.Box(bin+P(s*(.18f+i*.26f),1.58f,0),.058f,.046f,1.26f,0x405451);
+            }
+            h.Box(bin+U*.81f,2.36f,1.28f,1.24f,0x24554a);
+            h.Box(bin+U*1.35f,2.5f,.13f,1.4f,0x3d7762);
+            for(int i=-3;i<=3;i++)h.Box(bin+P(i*.31f,.77f,.63f),.073f,.98f,.064f,0x356957);
+            h.Box(bin+P(0,.93f,.68f),.71f,.38f,.04f,0xefc37b);
+            for(int i=-1;i<=1;i++)h.Box(bin+P(0,.93f+i*.08f,.71f),.44f,.036f,.025f,Ink);
+        }
+
+        void BackLane(Transform parent)
+        {
+            for(int i=0;i<2;i++)
+            {
+                int s=i*2-1,coat=i==0?0x365063:0x75512e,skin=i==0?0xc3835c:0xf1b988;
+                int hat=i==0?0x913b31:0x25444c,cloth=i==0?0x964739:0x38675c;
+                var h=new Hall();
+                V p=P(s*3,0,8.56f);
+                V At(float x,float y,float z)=>p+P(s*x,y,z);
+                h.Box(p,2.79f,.055f,1.17f,0xad7445);
+                h.Box(At(.03f,.061f,0),2.5f,.075f,.94f,0x493948);
+                h.Box(At(.81f,.17f,0),.65f,.19f,.71f,coat);
+                h.Box(At(.8f,.4f,0),.48f,.38f,.49f,skin);
+                h.Box(At(.656f,.32f,0),.23f,.32f,.51f,0x452a27);
+                h.Box(At(.6f,.515f,0),.11f,.16f,.454f,0x452a27);
+                h.Box(At(.61f,.606f,0),.042f,.025f,.107f,Ink);
+                h.Box(At(.72f,.603f,0),.082f,.072f,.075f,skin);
+                h.Box(At(1.02f,.428f,0),.256f,.44f,.54f,hat);
+                h.Box(At(.91f,.425f,0),.082f,.49f,.58f,Shade(hat,1.4f));
+                for(int k=-1;k<=1;k+=2)
+                {
+                    h.Box(At(.795f,.597f,k*.119f),.023f,.021f,.094f,Ink);
+                    h.Box(At(.29f,.28f,k*.336f),.54f,.21f,.165f,coat);
+                    h.Box(At(.06f,.44f,k*.23f),.19f,.17f,.32f,coat);
+                    h.Box(At(.06f,.532f,k*.082f),.16f,.12f,.15f,skin);
+                    h.Box(At(-1.09f,.24f,k*.154f),.265f,.31f,.2f,Ink);
+                    h.Box(At(-1.21f,.24f,k*.154f),.052f,.34f,.22f,0x695042);
+                }
+                h.Box(At(.27f,.285f,0),.57f,.36f,.56f,coat);
+                h.Ring(At(.95f,.028f,.75f),.108f,0,.18f,0xe8c38f,12);
+                h.Ring(At(.95f,.21f,.75f),.088f,0,.006f,Dark,12);
+                MeshObject("Sleeping resident",h,parent);
+                var quilt=new Hall();
+                quilt.Box(U*.15f,1.38f,.3f,.75f,cloth);
+                quilt.Box(U*.31f,1.34f,.093f,.59f,Shade(cloth,1.14f));
+                for(int j=-2;j<=2;j++)
+                {
+                    V a=P(j*.237f,.36f,0);
+                    quilt.Box(a,.034f,.014f,.596f,0xe2b376);
+                    for(int k=-1;k<=1;k+=2)quilt.Box(a+P(0,-.195f,k*.376f),.034f,.26f,.013f,0xad7949);
+                }
+                blankets[i]=MeshObject("Wool blanket",quilt,parent);
+                blankets[i].localPosition=To(At(-.34f,.109f,0));
+            }
         }
 
         void TravelView()

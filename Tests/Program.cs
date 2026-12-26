@@ -179,6 +179,26 @@ class Check
         CheckSlots();
         Is(Orbit.Score("AT",0)==0 && Orbit.Score("AT",1)==11 && Orbit.Score("AT",2)==21);
         Is(Orbit.Score("A87",2)==19 && Orbit.Score("A87",3)==16 && Orbit.Score("KQ2",3)==22);
+        var street=new Orbit(17);
+        street.Add();street.Start(0,true);
+        var runner=street.team[0];
+        runner.x=-10;runner.z=-2;Is(!street.AtShop(runner));
+        runner.x=0;runner.z=4;street.Action(0,80,0);street.Tick(5);
+        Is(street.route==Orbit.Stop.Entrance);
+        street.Action(0,93,0);
+        foreach(int side in new[]{-1,1})
+        {
+            runner.x=0;runner.z=-5;
+            for(int i=0;i<6;i++)street.Move(runner,side,0,0,.2f);
+            Is(side*runner.x>9);
+            for(int i=0;i<10;i++)street.Move(runner,0,1,0,.2f);
+            Is(runner.z>11);
+            for(int i=0;i<6;i++)street.Move(runner,-side,0,0,.2f);
+            Is(Math.Abs(runner.x)<.1f && !street.AtLift(runner));
+            for(int i=0;i<4;i++)street.Move(runner,0,-1,0,.2f);
+            Is(runner.z>9.5f && runner.z<9.8f);
+        }
+        Console.WriteLine("PASS sprint around both sides, rear collision and interaction limits");
         var days=new Orbit(87);
         days.Add(); days.Start(0,true);
         var walker=days.team[0];

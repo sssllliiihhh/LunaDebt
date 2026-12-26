@@ -117,6 +117,16 @@ namespace Luna
             yield return SaveFrame("Side",.4f);
             Me.x=5.3f;Me.z=-4;yaw=60;pitch=4;
             yield return SaveFrame("Street");
+            Me.x=7.4f;Me.z=-13;yaw=-27;pitch=-28;
+            yield return SaveFrame("Facade");
+            Me.x=0;Me.z=-2.6f;yaw=0;pitch=-45;
+            yield return SaveFrame("Ceiling");
+            Me.x=11;Me.z=3;yaw=-27;pitch=6;
+            yield return SaveFrame("Lane");
+            Me.x=0;Me.z=13.85f;yaw=180;pitch=13;
+            yield return SaveFrame("Backyard");
+            Me.x=3.32f;Me.z=10.53f;yaw=189;pitch=30;
+            yield return SaveFrame("Sleeping");
             Me.x=-1.3f;yaw=0;pitch=5;
             Me.z=5;
             yield return SaveFrame("Lift");

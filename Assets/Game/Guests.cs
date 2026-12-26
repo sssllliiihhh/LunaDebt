@@ -67,6 +67,9 @@ namespace Luna
         }
         void UpdateTower()
         {
+            if(!menu && (game.route==Orbit.Stop.Entrance || game.route==Orbit.Stop.Pickup))
+                for(int i=0;i<blankets.Length;i++)
+                    blankets[i].localScale=new Vector3(1,1+.048f*Mathf.Sin(Time.time*(1.4f+i*.26f)+i*2),1);
             if(currentFloor!=game.level)
             {
                 currentFloor=game.level;
