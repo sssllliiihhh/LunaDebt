@@ -106,7 +106,13 @@ namespace Luna
                     string[] names={"< 7","7","> 7","ДУБЛЬ"};
                     for(int i=0;i<4;i++)Add(i==1?2:i==2?1:i,names[i],(i-1.5f)*.434f,.056f,-.736f,.43f,.28f,i==1?Green:0x822744,i==3?.102f:.15f);
                 }
-                if(kind>=7)
+                if(kind>=Orbit.Plinko)
+                {
+                    bool drop=kind==Orbit.Plinko;
+                    Add(0,drop?"ОБЫЧНЫЙ":"ЗАПУСК",-.69f,-.28f,-.25f,1.31f,.37f,drop?0x3157ac:0xaa354f,.155f,0);
+                    Add(1,drop?"РИСК":"ЗАБРАТЬ",.69f,-.28f,-.25f,1.31f,.37f,drop?0xb32c59:Green,.155f,0);
+                }
+                else if(kind>=7)
                 {
                     string[][] labels={new[]{"НИЖЕ 8","ВЫШЕ 8"},new[]{"ОРЁЛ","РЕШКА"},new[]{"№ 1","№ 2","№ 3"},new[]{"4 – 10","11 – 17"},new[]{"ЛЕВАЯ","ПРАВАЯ"}};
                     var names=labels[kind-7];
@@ -193,6 +199,7 @@ namespace Luna
             if(Me.stake>0)
             {
                 if(id!=Me.table){Hint("Вернитесь к раздаче");return;}
+                if(kind==Orbit.Crash){if(f==1)Act(1);return;}
                 if(f==0){Hint("Ещё карту или хватит?");return;}
                 if(f==3 && game.tables[id].free){Hint("Фрибет нельзя удвоить");return;}
                 if(f==3 && (game.level<3 || Me.cards.Length!=2 || game.Funds(Me)<Me.stake)){Hint("Удвоение с 3 этажа при двух картах");return;}
@@ -233,6 +240,7 @@ namespace Luna
                 {Hint("Проверьте сумму и лимит стола");return;}
                 draft[f]+=stake;total+=stake;return;
             }
+            if(kind==Orbit.Crash && f==1){Hint("Сначала запустите ракету");return;}
             if(kind==6 && f!=PlayKey){runner=f;return;}
             if(kind==1 && f!=0){Hint("Сначала нажмите «Раздать»");return;}
             if(kind==3 && f==3 && game.level<2){Hint("Дубль откроется на втором этаже");return;}

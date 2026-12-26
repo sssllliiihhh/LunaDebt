@@ -7,7 +7,8 @@ namespace Luna
     {
         public float x, z, yaw, gesture, wait, height, velocity;
         public bool sprinting,seated;
-        public int perks,wins;
+        public int perks,wins,inventory;
+        public bool Packed(int item)=>(inventory&(1<<item))!=0;
         public bool Owns(int item)=>(perks&(1<<item))!=0;
         public int pose, table = -1, delta, serial, stake;
         public string result = "", cards = "", dealer = "";
@@ -26,19 +27,21 @@ namespace Luna
         public float age, duration;
         public int[] chips;
         public bool free;
+        internal float crashAt; // Host-only. The threshold never enters a live snapshot.
         public bool Busy => owner >= 0 && (age < duration + .42f || gross < 0);
         public bool Moving => owner >= 0 && age < duration;
     }
 
     public sealed partial class Orbit
     {
-        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-11,-11,-11,-11,14,14,-18,-14,-10,-6,6,-6,6,0,13,7};
-        public static readonly float[] Z = {-4,-5,-5,-15,-15,4,-1,3,7,-5,-1,3,7,1,6,16,16,16,0,0,9,9,15,15,16};
-        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3,5,6,7,8,9,10,11};
+        public const int Plinko=12,Crash=13;
+        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-17,-17,-17,-17,14,14,-18,-13,-8,-6,5,0,0,0,0,0,0,9,18,-5,-5,6,5,6,12,6,12,6,12,6,12,6,12,-11,-11,-11,10,10,10};
+        public static readonly float[] Z = {-4,-5,-5,-15,-15,3,-1,3,7,-5,-1,3,7,1,7,16,16,16,-1,-1,16,16,16,16,16,10,-15,-15,4,10,4,10,16,16,16,16,16,16,16,16,16,16,-5,1,7,-5,1,7};
+        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3,5,6,7,8,9,10,11,0,3,3,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,12,13,13,13};
         public static int Kind(int id) => id < 0 ? -1 : kinds[id];
         public static int Multiplier(int id) => id >= 15 && id<=17 ? 3 : 1;
         public static readonly float[] Radius = Array.ConvertAll(kinds,k => k==4 ? 1f : k==2 || k==3 ? 1.25f : 1.8f);
-        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","ГОНКИ","ВЫШЕ 8","МОНЕТА","НАПЁРСТКИ","ТРИ КОСТИ","ДУЭЛЬ"};
+        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","ГОНКИ","ВЫШЕ 8","МОНЕТА","НАПЁРСТКИ","ТРИ КОСТИ","ДУЭЛЬ","ПЛИНКО","КРАШ"};
         public readonly Play[] tables = new Play[X.Length];
         // One base-six number per column, top symbol in the least significant digit.
         public static int Symbol(int column,int row) => column/(row==0?1:row==1?6:36)%6;
@@ -120,8 +123,8 @@ namespace Luna
             var g = team[id];
             if (g != null && g.stake > 0)
             {
-                tables[g.table].added = 0;
-                Finish(g);
+                if(Kind(g.table)==Crash)EndFlight(g,false);
+                else {tables[g.table].added = 0;Finish(g);}
             }
 
             foreach (var p in tables)
@@ -152,7 +155,7 @@ namespace Luna
             }
 
             for(int i=0;i<2;i++) residents[i]=new Resident();
-            ledger=null;elapsed=0;bought=0;rewind=false;rewindNotice=0;
+            ledger=null;elapsed=0;bought=0;rewindWait=60;rewindNotice=0;
             shields = progress = 0;
             task=rng.Next(3);
             for (int i = 0; i < tables.Length; i++)
@@ -225,15 +228,18 @@ namespace Luna
             lastRecorded=bank;
         }
         int historicalBank;
-        void RestoreMinute(float dt)
+        void TrackBank(float dt)
         {
             RecordBank();
             elapsed+=dt;
             while(ledger.Count>0 && ledger.Peek().at<=elapsed-60+0.00001)
                 historicalBank=ledger.Dequeue().value;
-            if(seconds>10)return;
+            rewindWait=Math.Max(0,(int)Math.Ceiling(60-elapsed-.00001));
+        }
+        void RestoreMinute()
+        {
             bank=historicalBank;
-            seconds+=60;rewind=false;rewindNotice=4;ledger=null;
+            seconds+=60;rewindNotice=4;ledger=null;
             // Discard unsettled hands and spinning tables so their payouts cannot leak across the rewind.
             for(int t=0;t<tables.Length;t++)
                 if(tables[t].Busy)tables[t]=new Play{turn=tables[t].turn+1};
@@ -269,10 +275,10 @@ namespace Luna
             bonus -= dt;
             seconds -= dt;
             rewindNotice=Math.Max(0,rewindNotice-dt);
-            if(rewind)RestoreMinute(dt);
+            if(ledger!=null)TrackBank(dt);
             shift -= dt;
             charge = Math.Max(0, charge - dt);
-            if (shift <= 0 && seconds>0 && rewindNotice<4)
+            if (shift <= 0 && seconds>0)
             {
                 shift = 30;
                 beacon = rng.Next(4);
@@ -289,7 +295,14 @@ namespace Luna
                 if (p.owner < 0)
                     continue;
                 bool moving = p.Moving;
-                p.age += dt;
+                if(Kind(t)==Crash && p.gross<0 && (p.age+dt>=p.crashAt || seconds<=0))
+                {
+                    float endAge=p.age+dt;
+                    p.age=Math.Min(endAge,p.crashAt);
+                    EndFlight(team[p.owner],p.age>=FlightTime);
+                    p.age=endAge;
+                }
+                else p.age += dt;
                 if (moving && !p.Moving && p.gross >= 0)
                 {
                     bank += p.gross-(p.free?p.bet:0);
@@ -314,7 +327,7 @@ namespace Luna
                 {
                     g.wait -= dt;
 
-                    if (g.stake > 0 && ((g.handTime -= dt) <= 0 || seconds <= 0))
+                    if (g.stake > 0 && Kind(g.table)!=Crash && ((g.handTime -= dt) <= 0 || seconds <= 0))
                     {
                         tables[g.table].added = 0;
                         Finish(g);
@@ -394,6 +407,20 @@ namespace Luna
             g.result = msg;
         }
 
+        public const float FlightTime=9f;
+        public static int FlightRate(float age)=>age>=FlightTime?1000:(int)(100*Math.Pow(10,age/FlightTime));
+        public static readonly int[][] Bins={new[]{100,30,14,8,2,8,14,30,100},new[]{280,50,9,5,1,5,9,50,280}};
+        void EndFlight(Guest g,bool collect)
+        {
+            var p=tables[g.table];
+            p.a=FlightRate(p.age);
+            p.b=collect?1:0;
+            // A short landing phase lets the common payout path credit the bank exactly once.
+            p.duration=p.age+.32f;
+            p.cards=collect?"Выплата":"Взрыв";
+            Pay(g,collect?(int)((long)p.bet*p.a/100):0,p.cards);
+        }
+
         void Finish(Guest g)
         {
             int me = Score(g.cards);
@@ -443,6 +470,7 @@ namespace Luna
             if(seconds<=0)return;
             if(choice>=70 && choice<=75){Ride(id,choice-69);return;}
             if(route!=Stop.Casino)return;
+            if(choice>=110 && choice<118){Activate(g,choice-110);return;}
             if(choice==84)
             {
                 if(id==Leader && AtElevator(g) && !InPlay)Stage(Stop.Descent);
@@ -459,6 +487,11 @@ namespace Luna
                 return;
             if (g.stake > 0)
             {
+                if(Kind(g.table)==Crash)
+                {
+                    if(t==g.table && choice==1 && tables[t].owner==id && tables[t].age>0 && tables[t].gross<0)EndFlight(g,true);
+                    return;
+                }
                 if (t != g.table || tables[g.table].Moving || tables[g.table].owner != id)
                     return;
                 var hand = tables[g.table];
@@ -510,7 +543,7 @@ namespace Luna
                     bet+=amount;
                 }
             }
-            int lastChoice=kind>=7?(kind==9?2:1):kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? (level>=2?3:2) : 0;
+            int lastChoice=kind==Crash?0:kind>=7?(kind==9?2:1):kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? (level>=2?3:2) : 0;
             if (bet<MinBet(t) || bet>MaxBet(t) || bet>Funds(g) || choice<0 || choice>lastChoice)
                 return;
             if (tables[t].Busy)
@@ -529,7 +562,22 @@ namespace Luna
             if(play.free)g.perks&=~(1<<Coin);
             else bank-=bet;
             g.stake = bet;
-            if(kind>=7)
+            if(kind==Crash)
+            {
+                play.duration=FlightTime;
+                double peak=Math.Min(10,Math.Max(1,.96/(1-rng.NextDouble())));
+                play.crashAt=peak>=10?FlightTime:(float)(Math.Log10(peak)*FlightTime);
+            }
+            else if(kind==Plinko)
+            {
+                play.duration=3.15f;play.added=choice;
+                play.a=rng.Next(256);
+                for(int n=play.a;n>0;n>>=1)play.b+=n&1;
+                play.c=Bins[choice][play.b];
+                play.cards="×"+(play.c/10f).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture);
+                Pay(g,(int)((long)bet*play.c/10),play.cards);
+            }
+            else if(kind>=7)
             {
                 play.added=choice;
                 int result;
@@ -640,6 +688,7 @@ namespace Luna
                 foreach (var p in tables)
                 {
                     w.Write(p.owner);
+                    if(p.owner<0)continue;
                     w.Write(p.turn);
                     w.Write(p.chips!=null);
                     if(p.chips!=null)foreach(int chip in p.chips)w.Write(chip);
@@ -681,7 +730,7 @@ namespace Luna
                     w.Write(g.table);
                     w.Write(g.delta);
                     w.Write(g.serial);
-                    w.Write(g.stake);w.Write(g.perks);w.Write(g.wins);
+                    w.Write(g.stake);w.Write(g.perks);w.Write(g.inventory);w.Write(g.wins);
                     w.Write(g.result);
                     w.Write(g.cards);
                     w.Write(g.dealer);
@@ -706,6 +755,7 @@ namespace Luna
                 foreach (var p in o.tables)
                 {
                     p.owner = r.ReadInt32();
+                    if(p.owner<0)continue;
                     p.turn = r.ReadInt32();
                     if(r.ReadBoolean()){p.chips=new int[Fields];for(int f=0;f<Fields;f++)p.chips[f]=r.ReadInt32();}
                     p.a = r.ReadInt32();
@@ -745,7 +795,7 @@ namespace Luna
                             table = r.ReadInt32(),
                             delta = r.ReadInt32(),
                             serial = r.ReadInt32(),
-                            stake = r.ReadInt32(),perks=r.ReadInt32(),wins=r.ReadInt32(),
+                            stake = r.ReadInt32(),perks=r.ReadInt32(),inventory=r.ReadInt32(),wins=r.ReadInt32(),
                             result = r.ReadString(),
                             cards = r.ReadString(),
                             dealer = r.ReadString(),

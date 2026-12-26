@@ -109,7 +109,9 @@ namespace Luna
             pitch=5;
             Me.x=-3;Me.z=-2;yaw=-90;
             yield return SaveFrame("Shop");
-            Act(100);
+            game.tickets=5;
+            Act(100);Act(101);Act(102);
+            if(Me.inventory!=7 || Me.perks!=0 || game.shields!=0)throw new System.Exception("Inventory activation");
             Me.x=0;Me.z=3.65f;yaw=0;
             yield return SaveFrame("PickupHome");
             Act(80);yield return SaveFrame("Drive",1.8f);
@@ -159,6 +161,8 @@ namespace Luna
             yield return SaveFrame("Elevator",1);
             while(game.Transit)yield return null;
             yield return SaveFrame("02-Hall");
+            Act(110);
+            if(game.shields!=1 || Me.inventory!=6)throw new System.Exception("Shield activation");
             Me.x=game.beacon%2==0?-6:6;Me.z=(game.beacon<2?-7:7)-1.5f;
             yield return SaveFrame("Booster");
             int beforePickup=game.bank;
@@ -236,6 +240,19 @@ namespace Luna
                 while(game.tables[id].Busy)yield return null;
             }
             game.level=1;atTable=false;yield return null;
+            foreach(int id in new[]{42,45})
+            {
+                Me.x=Orbit.X[id];Me.z=Orbit.Z[id]-2.25f;atTable=true;stake=20;
+                string gameName=id==42?"Plinko":"Crash";
+                yield return SaveFrame(gameName+"Ready");
+                PressPad(id,pads[id][0]);
+                if(!game.tables[id].Busy)throw new System.Exception("Failed to start "+gameName);
+                if(id==45)game.tables[id].crashAt=6;
+                yield return SaveFrame(gameName,id==42?1.62f:3.6f);
+                if(id==45)PressPad(id,pads[id][1]);
+                while(game.tables[id].Busy)yield return null;
+                yield return SaveFrame(gameName+"Result",.1f);
+            }
             for (int table = 0; table < 5; table++)
             {
                 Me.x = Orbit.X[table];

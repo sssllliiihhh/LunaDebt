@@ -67,7 +67,7 @@ namespace Luna
                 while (!closed)
                 {
                     int n = r.ReadUInt16();
-                    if (n < 1 || n > 4096 || incoming.Count > 100)
+                    if (n < 1 || n > 8192 || incoming.Count > 100)
                         throw new IOException("Packet");
                     var b = r.ReadBytes(n);
                     if (b.Length != n)

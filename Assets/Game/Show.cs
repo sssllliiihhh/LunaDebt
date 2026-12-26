@@ -53,10 +53,8 @@ namespace Luna
                 foreach(var tile in r.cells)if(tile!=null)Attach(tile.transform);
                 foreach(var line in r.lines)Attach(line);
                 for(int j=0;j<7;j++)Attach(payout[id,j]);
-                if(id<20)foreach(var key in pads[id])Attach(key.obj);
-                else Attach(stations[id-20]);
+                foreach(var key in pads[id])Attach(key.obj);
             }
-            foreach(var runner in runners)runner.SetParent(tableRoots[Derby],true);
         }
         void SetupShow()
         {

@@ -59,13 +59,14 @@ class Check
         Is(room.quota == 1200 && room.bank == 1000);
         room.team[0].x=-3;room.team[0].z=-2;
         room.Action(0, 100, 0);
-        Is(room.tickets == 1 && room.shields == 1);
+        Is(room.tickets == 1 && room.shields==0 && room.team[0].Packed(Orbit.Shield));
         var leader=room.team[0];
         leader.x=0;leader.z=4;
         room.Action(0,80,0);
         Is(Orbit.Read(room.Pack()).team[0].seated && room.boarding>0);
         room.Action(0,85,0);Is(!leader.seated && room.boarding==0);
         Enter(room);
+        room.Action(1,110,0);Is(room.shields==0);room.Action(0,110,0);room.Action(0,110,0);Is(room.shields==1);
         leader.x=-3;leader.z=-2;room.tickets=3;
         room.Action(0,101,0);Is(room.seconds==300 && room.tickets==3);
         room.tickets=1;
@@ -113,7 +114,7 @@ class Check
             Is(game.MinBet(0)==day+4 && game.MaxBet(0)==450+50*day);
             Enter(game,game.Unlocked);
             var g=game.team[0];
-            Is(game.level==1+(day-1)/3 && game.Available(game.level==1?18:18+game.level) && !game.Available(19+game.level));
+            Is(game.level==1+(day-1)/3 && game.Available(game.level==1?18:18+game.level) && (game.level==6 || !game.Available(19+game.level)));
             if(day==4)
             {
                 g.z=-19;game.Action(0,70,0);game.Tick(2.3f);Is(game.level==1);
@@ -242,7 +243,7 @@ class Check
             }
         }
         Is(offered==255);
-        market.round=1;market.rewind=false;market.bought=0;market.beacon=0;Enter(market);
+        market.round=1;market.bought=0;market.beacon=0;Enter(market);
         buyer.x=-6;buyer.z=-8.5f;
         int startingBank=market.bank;
         Is(market.CanCollect(buyer));market.Action(0,81,0);
@@ -250,8 +251,9 @@ class Check
         var buffs=new Orbit(123);buffs.Add();buffs.Add();buffs.Start(0);
         var member=buffs.team[0];member.x=-3;member.z=-2;buffs.tickets=20;
         buffs.Action(0,102,0);buffs.Action(0,101,0);
-        Is(member.Owns(Orbit.Coin) && !buffs.team[1].Owns(Orbit.Coin) && buffs.rewind);
-        Enter(buffs);member.x=0;member.z=-6;buffs.bank=0;buffs.Action(0,0,20);
+        Is(!member.Owns(Orbit.Coin) && member.Packed(Orbit.Coin) && member.Packed(Orbit.Rewind));
+        Enter(buffs);buffs.Action(0,111,0);Is(member.Packed(Orbit.Rewind));
+        buffs.Action(0,112,0);Is(member.Owns(Orbit.Coin) && !member.Packed(Orbit.Coin));member.x=0;member.z=-6;buffs.bank=0;buffs.Action(0,0,20);
         var paid=buffs.tables[0];
         Is(paid.free && paid.gross>=20 && !member.Owns(Orbit.Coin) && buffs.bank==0);
         buffs.Tick(5);Is(buffs.bank==paid.gross-20);
@@ -259,7 +261,8 @@ class Check
         buffs.bank=1540;buffs.shift=200;buffs.Tick(58);
         buffs.Action(0,0,20);Is(buffs.tables[0].Busy);
         buffs.seconds=11;buffs.Tick(1.5f);
-        Is(!buffs.rewind && buffs.seconds==69.5f && buffs.bank==731 && !buffs.tables[0].Busy);
+        Is(buffs.seconds==9.5f && buffs.bank==1520);buffs.Action(0,111,0);
+        Is(!member.Packed(Orbit.Rewind) && buffs.seconds==69.5f && buffs.bank==731 && !buffs.tables[0].Busy);
         Is(Orbit.Read(buffs.Pack()).bank==731);
         buffs.Tick(5);Is(buffs.bank==731);
         buffs.seconds=11;buffs.Tick(2);Is(buffs.seconds==9);
@@ -287,6 +290,40 @@ class Check
         }
         Is(hands==4 && member.wins==0 && !member.Owns(Orbit.DoubleWin));
         Console.WriteLine("PASS free wager, rewind, personal payouts, insurance, double, streak and blackjack push");
+        var arcade=new Orbit(173);
+        for(int id=0;id<6;id++)arcade.Add();
+        arcade.Start(0);Enter(arcade);
+        for(int id=0;id<6;id++)
+        {
+            int table=42+id;
+            var player=arcade.team[id];
+            player.x=Orbit.X[table];player.z=Orbit.Z[table]-2;
+            arcade.Action(id,id==1?1:0,20);
+            Is(arcade.tables[table].Moving && arcade.tables[table].owner==id);
+        }
+        Is(arcade.bank==880);
+        var packed=arcade.Pack();
+        var replay=Orbit.Read(packed);
+        Is(packed.Length<8192);
+        for(int id=0;id<6;id++)
+        {
+            var snapshot=replay.tables[42+id];
+            Is(snapshot.owner==id && snapshot.Moving);
+            if(id>=3)Is(snapshot.gross<0 && snapshot.a==0 && snapshot.duration==Orbit.FlightTime);
+        }
+        arcade.Tick(.25f);
+        for(int id=3;id<6;id++)
+        {
+            arcade.Action(id,1,0);
+            int payout=arcade.tables[42+id].gross;
+            arcade.Action(id,1,0);
+            Is(payout>=0 && arcade.tables[42+id].gross==payout);
+        }
+        arcade.Tick(5);
+        int expectedBank=880;
+        for(int id=0;id<6;id++)expectedBank+=arcade.tables[42+id].gross;
+        Is(!arcade.InPlay && arcade.bank==expectedBank);
+        Console.WriteLine("PASS six simultaneous cabinets, private thresholds, cashout and shared settlement");
         var party=new Orbit(94);party.Add();party.Start(0,true);Enter(party);
         var winner=party.team[0];winner.x=0;winner.z=-6;
         party.Action(0,0,120);party.tables[0].gross=300;
@@ -318,8 +355,12 @@ class Check
             for(int frame=0;frame<45;frame++)guest.Tick(1,world,0);
             Is(world.Available(guest.table) && guest.rounds==5);
             kindsSeen|=1<<Orbit.Kind(guest.table);
-            for(int table=0;table<25;table++)
-                if(!world.Available(table))Is(!Floor.Blocked(Orbit.X[table],Orbit.Z[table],world.level));
+            foreach(int table in Orbit.Floors[world.level-1])
+            {
+                float x=Orbit.X[table],z=Orbit.Z[table]-2;
+                Is(!Floor.Blocked(x,z,world.level) && Orbit.Near(x,z,world.level)==table);
+                if(table!=4)Is(Array.FindAll(Orbit.Floors[world.level-1],i=>Orbit.Kind(i)==Orbit.Kind(table)).Length>=3);
+            }
         }
         Is(kindsSeen==14);
         Console.WriteLine("PASS rotating shop, purchases, hidden collisions, three resident games");
@@ -373,7 +414,7 @@ class Check
             Is(o.level<=6);o.round=1+3*(o.level-1);
             g.x = Orbit.X[t];
             g.z = Orbit.Z[t] - 2;
-            Is(!Floor.Blocked(g.x,g.z) && Orbit.Near(g.x,g.z)==t);
+            Is(!Floor.Blocked(g.x,g.z,o.level) && Orbit.Near(g.x,g.z,o.level)==t);
             if(Orbit.Multiplier(t)>1)
             {
                 o.progress=0;
@@ -389,22 +430,24 @@ class Check
                 g.wait = o.charge = 0;
                 int oldPool=o.jackpot;
                 int before = g.serial;
-                int choice=t>=20?i%(t==22?3:2):t==3?i%3:0;
+                int kind=Orbit.Kind(t);
+                int choice=kind>=7 && kind<=12?i%(kind==9?3:2):kind==3?i%3:0;
                 o.Action(0,choice,wager);
                 if (t != 4)
                 {
                     var play = o.tables[t];
-                    Is(play.Moving && o.bank == funds-wager);
+                    if(!play.Moving || o.bank!=funds-wager)throw new Exception($"Table {t} round {i}, age {play.age}, busy {play.Busy}, stake {g.stake}");
                     var copy = Orbit.Read(o.Pack()).tables[t];
                     Is(copy.a == play.a && copy.b == play.b && copy.c == play.c && copy.cards == play.cards && copy.turn == play.turn);
-                    if(t>=20)
+                    if(kind==Orbit.Plinko)Is(play.gross==wager*Orbit.Bins[choice][play.b]/10);
+                    if(kind>=7 && kind<=11)
                     {
                         int a=copy.a,b=copy.b,c=copy.c;
-                        bool push=(t==20 && a==6)||(t==24 && a==b);
-                        bool hit=t==20?(choice==0?a<6:a>6):
-                            t==24?(choice==0?a>b:b>a):
-                            t==23?!(a==b && b==c) && (choice==0?a+b+c<=10:a+b+c>=11):a==choice;
-                        Is(copy.gross==(push?wager:hit?wager*(t==22?3:2):0));
+                        bool push=(kind==7 && a==6)||(kind==11 && a==b);
+                        bool hit=kind==7?(choice==0?a<6:a>6):
+                            kind==11?(choice==0?a>b:b>a):
+                            kind==10?!(a==b && b==c) && (choice==0?a+b+c<=10:a+b+c>=11):a==choice;
+                        Is(copy.gross==(push?wager:hit?wager*(kind==9?3:2):0));
                     }
                     if(Orbit.Kind(t)==2)
                     {
@@ -415,6 +458,15 @@ class Check
                     }
                     o.shift = 300;
                     o.seconds = 300;
+                    if(kind==Orbit.Crash && i%2==0)
+                    {
+                        o.Tick(.6f);
+                        if(play.gross<0)
+                        {
+                            o.Action(0,1,0);Is(play.gross==wager*Orbit.FlightRate(.6f)/100);
+                            o.Action(0,1,0);
+                        }
+                    }
                     o.Tick(play.duration + .01f);
                 }
 
@@ -430,7 +482,7 @@ class Check
                     o.Tick(o.tables[t].duration + .01f);
                 }
 
-                o.Tick(.5f);
+                o.Tick(kind==Orbit.Crash?.8f:.5f);
                 Is(g.serial == before + 1 && o.bank == funds + g.delta && g.stake == 0);
                 Is(Orbit.Read(o.Pack()).team[0].result == g.result);
             }
@@ -455,6 +507,6 @@ class Check
         o.bank = 1250;
         Enter(o);Return(o);
         Is(o.phase==1 && o.round==2 && o.route==Orbit.Stop.Home);
-        Console.WriteLine("PASS 25000 rounds, snapshots, deadline and return");
+        Console.WriteLine("PASS 48000 rounds, snapshots, deadline and return");
     }
 }

@@ -8,10 +8,11 @@ namespace Luna
     public partial class Club
     {
         const int Fortune=18, Derby=19;
-        readonly Transform[] runners=new Transform[4];
+        readonly Transform[][] tracks=System.Array.ConvertAll(Orbit.X,_=>new Transform[4]);
+        Transform[] runners=>tracks[active];
         readonly int[] lanes={0xf84f68,0x42d9ab,0x4894ff,0xffb530};
-        Transform prizeWheel;
-        float previousPrize;
+        readonly Transform[] wheels=new Transform[Orbit.X.Length];
+        readonly float[] offsets=new float[Orbit.X.Length];
 
         TextMesh Inscription(Transform parent,string title,Vector3 pos,float size,int color,float tilt=0)
         {
@@ -22,6 +23,10 @@ namespace Luna
             return text;
         }
         void BuildArcade()
+        {
+            for(int i=0;i<3;i++)BuildPair(i==0?Fortune:27+i,i==0?Derby:29+i);
+        }
+        void BuildPair(int wheelId,int raceId)
         {
             var h=new Hall();
             h.Ring(V.Zero,1.1f,0,.18f,Dark,32,Gold);
@@ -36,8 +41,8 @@ namespace Luna
                 h.Halo(hub+P(d.X*1.368f,d.Z*1.368f,-.025f),.04f,.04f,0xffeda3,10);
             }
             h.Tri(P(-.146f,3.51f,-.22f),P(.146f,3.51f,-.22f),P(0,3.13f,-.22f),Rose);
-            var stand=MeshObject("Sunburst",h,tableRoots[Fortune]);
-            stand.position=Centre(Fortune)-Vector3.up*1.09f;
+            var stand=MeshObject("Sunburst",h,tableRoots[wheelId]);
+            stand.position=Centre(wheelId)-Vector3.up*1.09f;
             h=new Hall();
             V Point(float n,float r)=>P(-Mathf.Sin(n*Tau/16)*r,Mathf.Cos(n*Tau/16)*r,0);
             for(int i=0;i<16;i++)
@@ -53,7 +58,7 @@ namespace Luna
                 h.Quad(Point(i-.5f,.29f)+gap,Point(i-.5f,1.32f)+gap,Point(i-.48f,1.32f)+gap,Point(i-.48f,.29f)+gap,Gold);
             }
             h.Halo(P(0,0,-.008f),.34f,.035f,Gold);
-            prizeWheel=MeshObject("Sixteen rays",h,stand);
+            var prizeWheel=wheels[wheelId]=MeshObject("Sixteen rays",h,stand);
             prizeWheel.localPosition=new Vector3(0,2,-.06f);
             for(int i=0;i<16;i++)
             {
@@ -80,19 +85,21 @@ namespace Luna
                     car.Box(P(.122f*side,0,-.27f),.087f,.062f,.021f,Rose);
                     foreach(int end in new[]{-1,1})car.Box(P(.21f*side,-.049f,.156f*end),.078f,.13f,.127f,Ink);
                 }
-                runners[i]=MeshObject("Comet "+(i+1),car);
+                tracks[raceId][i]=MeshObject("Comet "+(i+1),car,tableRoots[raceId]);
             }
             h.Box(P(0,1.49f,1.41f),2.88f,.82f,.1f,Ink);
             h.Box(P(0,1.91f,1.4f),2.91f,.038f,.15f,Gold);
-            var track=MeshObject("Comet sprint",h,tableRoots[Derby]);
-            track.position=Centre(Derby)-Vector3.up*1.09f;
+            var track=MeshObject("Comet sprint",h,tableRoots[raceId]);
+            track.position=Centre(raceId)-Vector3.up*1.09f;
             Inscription(track,"К О М Е Т А    /    ×4",new Vector3(0,1.53f,1.34f),.237f,Gold);
         }
 
         void SpinPrize(Play p,float time,float old,bool changed)
         {
+            var prizeWheel=wheels[active];
             if(p.owner<0){prizeWheel.localRotation=Quaternion.identity;return;}
-            if(changed)previousPrize=prizeWheel.localEulerAngles.z;
+            if(changed)offsets[active]=prizeWheel.localEulerAngles.z;
+            float previousPrize=offsets[active];
             float u=Mathf.Clamp01(time/p.duration);
             float travel=1440+Mathf.Repeat(-p.a*22.5f-previousPrize,360);
             float Angle(float t)=>travel*(1-Mathf.Pow(1-Mathf.Clamp01(t/p.duration),2.35f));
@@ -109,7 +116,7 @@ namespace Luna
                 float seed=p.c*.37f+11*i;
                 float finish=i==p.a?1:.78f+.106f*Mathf.Sin(seed);
                 float pace=u*(1-(1-finish)*u*u)+.18f*u*(1-u)*Mathf.Sin(seed+u*14);
-                runners[i].position=Centre(Derby)+new Vector3((i-1.5f)*.68f,.117f+.007f*Mathf.Sin(80*u),-.76f+1.78f*pace);
+                runners[i].position=Centre(active)+new Vector3((i-1.5f)*.68f,.117f+.007f*Mathf.Sin(80*u),-.76f+1.78f*pace);
             }
         }
     }

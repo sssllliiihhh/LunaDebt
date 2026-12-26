@@ -202,14 +202,25 @@ namespace Luna
             if(game.rewindNotice>0)Text(mid-158,105,316,34,"ОТМОТКА   +60 С   •   БАНК "+game.bank,16,teal);
             if(Inside && watch<0)
             {
-                float gx=mid+105;
+                float gy=143;
                 for(int item=0;item<8;item++)
-                    if(item==0?game.shields>0:item==1?game.rewind:Me.Owns(item))
+                {
+                    bool ready=Me.Packed(item);
+                    if(!ready && !(item==0?game.shields>0:Me.Owns(item)))continue;
+                    bool wait=item==Orbit.Rewind && game.rewindWait>0;
+                    float gx=width-173;
+                    Rounded(gx,gy,159,43,9,ready&&!wait?0x62432c:navy);
+                    GUI.DrawTexture(new Rect(gx+5,gy+4,35,35),Badge(item));
+                    Text(gx+41,gy+1,115,20,Orbit.Goods[item],12,cream);
+                    string state=wait?"Через "+game.rewindWait+" с":ready?"ПРИМЕНИТЬ":item==Orbit.Series?Me.wins+" / 3":"АКТИВНО";
+                    Text(gx+41,gy+20,115,20,state,12,ready?gold:teal);
+                    if(ready && !wait && GUI.Button(new Rect(gx,gy,159,43),"",GUIStyle.none))
                     {
-                        GUI.DrawTexture(new Rect(gx,18,32,32),Badge(item));
-                        if(item==Orbit.Series)Text(gx,49,32,18,Me.wins+"/3",12,gold);
-                        gx+=34;
+                        Act(110+item);
+                        return;
                     }
+                    gy+=46;
+                }
                 if(atTable && Me.Owns(Orbit.Coin))Text(mid-150,80,300,22,"Фрибет до "+game.FreeLimit,15,gold);
             }
             if (game.bonus > 0 && game.collector >= 0)
@@ -220,7 +231,7 @@ namespace Luna
                 if(Btn(width-154,348,137,"ПРЫЖОК",tile,55))Act(91);
                 int t=Inside?Orbit.Near(Me.x,Me.z,game.level):-1;
                 if(!game.Available(t))t=-1;
-                if(Inside && Btn(width-185,145,171,game.RoomName(Floor.Room(Me.x,Me.z))+"   ◇",tile,39)) mapOpen=!mapOpen;
+                if(Inside && Btn(width-364,85,171,game.RoomName(Floor.Room(Me.x,Me.z))+"   ◇",tile,39)) mapOpen=!mapOpen;
                 if(mapOpen && !Orbit.AtElevator(Me)) DrawMap(mid);
                 if(t>=0 && !mapOpen && !InReach)
                 {
@@ -244,7 +255,7 @@ namespace Luna
                 else if(!Inside)
                 {
                     string hint=game.route==Stop.Home?"Лавка слева   •   Лимузин во дворе":game.route==Stop.Entrance?"Пройдите к лифту":"Сядьте в лимузин у выхода";
-                    if(game.AtShop(Me))hint="Общие билеты   •   Новые предметы завтра";
+                    if(game.AtShop(Me))hint="Активация вручную в зале";
                     if(game.boarding>0)hint="Отправление через "+Mathf.CeilToInt(game.boarding)+" с   •   "+game.Boarded+" / "+game.Count;
                     else if(Me.seated)hint="В машине   •   Ждём команду";
                     int resident=game.NearResident(Me);
@@ -435,7 +446,7 @@ namespace Luna
                 {
                     if(Btn(x+9,378,162,"КУПИТЬ   /   "+price+" Б.",teal,48))Act(100+i);
                 }
-                else Text(x,378,180,48,owned?"КУПЛЕНО":"НУЖНО  "+price+" Б.",15,owned?teal:muted);
+                else Text(x,378,180,48,owned?(Me.Packed(item)?"В СУМКЕ":"КУПЛЕНО"):"НУЖНО  "+price+" Б.",15,owned?teal:muted);
             }
         }
 
@@ -496,8 +507,8 @@ namespace Luna
                 Vector3 toLift=new Vector3(-Me.x,0,-19-Me.z);
                 float angle=Mathf.DeltaAngle(yaw,Mathf.Atan2(toLift.x,toLift.z)*Mathf.Rad2Deg);
                 string direction=Mathf.Abs(angle)<20?"↑":Mathf.Abs(angle)>155?"↓":angle>0?"→":"←";
-                Rounded(width-185,190,171,34,8,navy);
-                Text(width-185,190,171,34,direction+"  ЛИФТ   "+Mathf.RoundToInt(toLift.magnitude)+" м",15,gold);
+                Rounded(width-364,128,171,34,8,navy);
+                Text(width-364,128,171,34,direction+"  ЛИФТ   "+Mathf.RoundToInt(toLift.magnitude)+" м",15,gold);
             }
             if (game.beacon >= 0)
                 Mark(BatteryLocation + Vector3.up, "ЖЕТОН +"+game.TokenValue, gold, 139);
@@ -578,7 +589,7 @@ namespace Luna
                 Rounded(m-217,481,434,37,9,navy);
                 Text(m-215,481,430,37,p.owner>=0 && !p.Moving?p.cards:rules[t-7],16,gold);
             }
-            if(t==2)
+            if(t==2 && Me.inventory==0 && Me.perks==0 && game.shields==0)
             {
                 float x=width-201;
                 Panel(x,158,187,game.level==6?180:144);
@@ -594,7 +605,7 @@ namespace Luna
             if(!viewing && t!=4 && g.stake==0 && RegisterInput(id))return;
             if (!p.Moving && p.owner>=0 && (t==5 || t==6))
                 Text(m-185,90,370,35,t==5?"Сектор ×"+Orbit.Prizes[p.a]:"Победитель № "+(p.a+1),19,gold);
-            if (viewing || p.Moving)
+            if (viewing || (p.Moving && !(t==Orbit.Crash && p.owner==seat && p.gross<0)))
                 return;
             if(promptUntil>Time.time)Text(m-265,435,530,50,prompt,18,gold);
             string instruction=t==0?"На поле   "+total+"   •   Выберите ставки и нажмите «Пуск»":

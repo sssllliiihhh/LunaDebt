@@ -318,14 +318,15 @@ namespace Luna
                 for(int k=-1;k<=1;k+=2)h.Ring(bin+P(.96f*s,0,k*.44f),.119f,0,.21f,Ink,8);
                 h.Box(bin+P(s*1.25f,1,0),.22f,.13f,.74f,0x79887a);
             }
-            h.Box(bin+U*.24f,2.36f,.14f,1.24f,0x122724);
+            h.Box(bin+U*.238f,2.245f,.115f,1.12f,0x122724);
             for(int k=-1;k<=1;k+=2)
             {
-                h.Box(bin+P(0,.81f,k*.58f),2.36f,1.28f,.08f,0x24554a);
-                h.Box(bin+P(k*1.14f,.81f,0),.08f,1.28f,1.08f,0x24554a);
+                h.Box(bin+P(0,.83f,k*.58f),2.36f,1.22f,.08f,0x24554a);
+                h.Box(bin+P(k*1.14f,.83f,0),.08f,1.22f,1.08f,0x24554a);
                 h.Box(bin+P(0,1.35f,k*.64f),2.5f,.13f,.12f,0x3d7762);
                 h.Box(bin+P(k*1.19f,1.35f,0),.12f,.13f,1.16f,0x3d7762);
             }
+            h.Box(bin+U*.202f,2.41f,.108f,1.29f,0x193b34);
             for(int i=-3;i<=3;i++)h.Box(bin+P(i*.31f,.77f,.63f),.073f,.98f,.064f,0x356957);
             h.Box(bin+P(0,.93f,.68f),.71f,.38f,.04f,0xefc37b);
             for(int i=-1;i<=1;i++)h.Box(bin+P(0,.93f+i*.08f,.71f),.44f,.036f,.025f,Ink);

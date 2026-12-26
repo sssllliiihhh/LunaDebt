@@ -558,6 +558,12 @@ namespace Luna
                     destination=target+new Vector3(0,2.96f,-3.1f);
                     fov=50;
                 }
+                else if(kind>=Orbit.Plinko)
+                {
+                    target.y=1.99f;
+                    destination=target+new Vector3(0,0,-3.87f);
+                    fov=54;
+                }
                 else if(kind>=7)
                 {
                     target.y+=.08f;

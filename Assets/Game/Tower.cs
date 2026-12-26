@@ -14,15 +14,26 @@ namespace Luna
         public int MinBet(int table) => (round+4)*Scale*Multiplier(table);
         public int MaxBet(int table) => (500+50*(round-1))*Scale*Multiplier(table)*(level>=4 && Kind(table)==0?2:1);
         // One roster drives rendering, input, server validation and navigation.
-        public static readonly int[][] Floors={
-            new[]{0,1,2,3,4,8,15,18},
-            new[]{0,4,6,12,13,16,19,20},
-            new[]{0,3,4,7,9,14,17,21},
-            new[]{0,4,5,10,13,16,18,22},
-            new[]{0,3,4,8,9,14,15,19,23},
-            new[]{0,1,4,5,6,11,17,21,24}
-        };
-        public static bool OnFloor(int floor,int table)=>Array.IndexOf(Floors[floor-1],table)>=0;
+        public static readonly int[][] Floors=Layout();
+        static int[][] Layout()
+        {
+            var result=new int[6][];
+            for(int f=1;f<=6;f++)
+            {
+                var ids=new System.Collections.Generic.List<int>{0,5,25,1,13,14,4};
+                ids.AddRange(f%2==1?new[]{2,6,7,8}:new[]{9,10,11,12});
+                if(f!=2 && f!=4)ids.AddRange(new[]{3,26,27});
+                if(f%2==1 || f==6)ids.AddRange(new[]{18,28,29});
+                if(f%2==0 || f==5)ids.AddRange(new[]{19,30,31});
+                if(f!=4)ids.AddRange(new[]{42,43,44});
+                if(f!=3)ids.AddRange(new[]{45,46,47});
+                if(f>=2)ids.AddRange(new[]{18+f,32+2*(f-2),33+2*(f-2)});
+                ids.Add(15+(f-1)%3);
+                result[f-1]=ids.ToArray();
+            }
+            return result;
+        }
+        public static bool OnFloor(int floor,int table)=>floor>=1 && floor<=6 && Array.IndexOf(Floors[floor-1],table)>=0;
         public bool Available(int table)=>OnFloor(level,table);
         public string RoomName(int room)
         {
@@ -39,7 +50,7 @@ namespace Luna
         public const int Shield=0,Rewind=1,Coin=2,Profit=3,Insurance=4,Push=5,DoubleWin=6,Series=7;
         public static readonly string[] Goods={"ЩИТ","ОТМОТКА","ФРИБЕТ","ДИВИДЕНДЫ","СТРАХОВКА","НИЧЬЯ","ДУБЛЬ","СЕРИЯ"};
         public static readonly string[] Effects={
-            "Возврат первой\nпроигранной ставки","При остатке 10 с\nвремя и банк −1 мин","Бесплатная ставка\nЛимит от 100",
+            "Возврат первой\nпроигранной ставки","Вернуть время\nи банк на 1 мин","Бесплатная ставка\nЛимит от 100",
             "+20% к прибыли\nс каждой победы","На 25% меньше\nпотерь со ставок","Ничья в блэкджеке\n+25% от ставки",
             "Удвоит прибыль\nс первой победы","За 3 победы подряд\nот 100 монет"};
         public static readonly int[] Prices={2,2,1,2,2,1,1,2};
@@ -56,7 +67,7 @@ namespace Luna
             float dx=g.x-(beacon%2==0?-6:6),dz=g.z-(beacon<2?-7:7);
             return dx*dx+dz*dz<=3.24f;
         }
-        public bool rewind;
+        public int rewindWait=60;
         public float rewindNotice;
         void Purchase(Guest g,int slot)
         {
@@ -65,9 +76,19 @@ namespace Luna
             if(Has(item) || tickets<Prices[item])return;
             tickets-=Prices[item];
             bought|=1<<item;
-            if(item==Shield)shields++;
-            else if(item==Rewind)rewind=true;
+            g.inventory|=1<<item;
+        }
+        void Activate(Guest g,int item)
+        {
+            if(route!=Stop.Casino || seconds<=0 || !g.Packed(item))return;
+            if(item==Rewind)
+            {
+                if(rewindWait!=0 || ledger==null)return;
+                RestoreMinute();
+            }
+            else if(item==Shield)shields++;
             else g.perks|=1<<item;
+            g.inventory&=~(1<<item);
         }
         public static bool AtElevator(Guest g) => Math.Abs(g.x)<2.8f && g.z<-17.75f;
         public bool InPlay => Array.Exists(tables,p=>p.Busy);
@@ -124,7 +145,7 @@ namespace Luna
             trip+=dt;
             if(route==Stop.Lift && trip>=LiftTime)
             {
-                if(rewind && ledger==null)RecordBank();
+                if(Has(Rewind) && ledger==null && rewindWait>0)RecordBank();
                 level=destination;
                 for(int i=0;i<tables.Length;i++)tables[i]=new Play();
                 ResetCrowd();
@@ -409,7 +430,7 @@ namespace Luna
                 w.Write(a.plan);w.Write(a.time);w.Write(a.roll);w.Write(a.rounds);w.Write(a.purse);
                 w.Write(a.table);w.Write(a.x);w.Write(a.z);w.Write(a.yaw);w.Write(a.playTime);w.Write(a.first);w.Write(a.second);w.Write(a.won);
             }
-            w.Write(bought);w.Write(rewind);w.Write(rewindNotice);
+            w.Write(bought);w.Write(rewindWait);w.Write(rewindNotice);
             w.Write(level); w.Write(jackpot);w.Write((byte)route);w.Write(trip);w.Write(boarding);w.Write(destination);
             foreach(var v in crowd)
             {
@@ -425,7 +446,7 @@ namespace Luna
                 a.plan=r.ReadByte();a.time=r.ReadSingle();a.roll=r.ReadByte();a.rounds=r.ReadByte();a.purse=r.ReadInt32();
                 a.table=r.ReadInt32();a.x=r.ReadSingle();a.z=r.ReadSingle();a.yaw=r.ReadSingle();a.playTime=r.ReadSingle();a.first=r.ReadInt32();a.second=r.ReadInt32();a.won=r.ReadBoolean();
             }
-            bought=r.ReadInt32();rewind=r.ReadBoolean();rewindNotice=r.ReadSingle();
+            bought=r.ReadInt32();rewindWait=r.ReadInt32();rewindNotice=r.ReadSingle();
             level=r.ReadInt32();jackpot=r.ReadInt32();route=(Stop)r.ReadByte();trip=r.ReadSingle();boarding=r.ReadSingle();destination=r.ReadInt32();
             for(int i=0;i<crowd.Length;i++)
                 if(r.ReadBoolean()) crowd[i]=new Visitor{x=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),target=r.ReadInt32(),amazed=r.ReadBoolean()};
