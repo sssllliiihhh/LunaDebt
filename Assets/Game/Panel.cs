@@ -199,6 +199,19 @@ namespace Luna
                 Text(width - 185, 114, 171, 25, "КОД  " + code, 15);
             }
 
+            if(game.rewindNotice>0)Text(mid-158,105,316,34,"ОТМОТКА   +30 С",18,teal);
+            if(Inside && watch<0)
+            {
+                float gx=mid+105;
+                for(int item=0;item<8;item++)
+                    if(item==0?game.shields>0:item==1?game.rewind:Me.Owns(item))
+                    {
+                        GUI.DrawTexture(new Rect(gx,18,32,32),Badge(item));
+                        if(item==Orbit.Series)Text(gx,49,32,18,Me.wins+"/3",12,gold);
+                        gx+=34;
+                    }
+                if(atTable && Me.Owns(Orbit.Coin))Text(mid-150,80,300,22,"Фрибет до "+game.FreeLimit,15,gold);
+            }
             if (game.bonus > 0 && game.collector >= 0)
                 Text(mid - 220, 80, 440, 32, calls[game.collector] + "   •   ЖЕТОН   +"+game.TokenValue, 16, gold);
             if (watch < 0 && !atTable)
@@ -231,7 +244,7 @@ namespace Luna
                 else if(!Inside)
                 {
                     string hint=game.route==Stop.Home?"Лавка слева   •   Лимузин во дворе":game.route==Stop.Entrance?"Пройдите к лифту":"Сядьте в лимузин у выхода";
-                    if(game.AtShop(Me))hint="Запас времени   "+Mathf.RoundToInt(game.seconds)+" с    •    Щиты   "+game.shields;
+                    if(game.AtShop(Me))hint="Общие билеты   •   Новые предметы завтра";
                     if(game.boarding>0)hint="Отправление через "+Mathf.CeilToInt(game.boarding)+" с   •   "+game.Boarded+" / "+game.Count;
                     else if(Me.seated)hint="В машине   •   Ждём команду";
                     int resident=game.NearResident(Me);
@@ -304,27 +317,125 @@ namespace Luna
 
         float confirmEnd;
         bool mapOpen;
+        // Draw each badge once at double resolution, then reuse its mipmaps in the HUD.
+        readonly Texture2D[] badges=new Texture2D[8];
+        Texture2D Badge(int id)
+        {
+            if(badges[id]!=null)return badges[id];
+            const int N=128;
+            var tex=new Texture2D(N,N,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            var pixels=new Color32[N*N];
+            const int ink=0x17142c, sun=0xffc458,light=0xfff1bc,bronze=0xc96b32,
+                mint=0x50edcc,deep=0x187e87,blue=0x7e89ff,indigo=0x51459b,red=0xff657c;
+            void Dot(float x,float y,float r,int color)
+            {
+                Color32 c=Tone(color);
+                for(int j=Mathf.Max(0,(int)(y-r));j<=Mathf.Min(N-1,y+r);j++)
+                    for(int k=Mathf.Max(0,(int)(x-r));k<=Mathf.Min(N-1,x+r);k++)
+                        if((k-x)*(k-x)+(j-y)*(j-y)<=r*r)pixels[(N-1-j)*N+k]=c;
+            }
+            void Line(int x,int y,int a,int b,int w,int c)
+            {
+                int n=Mathf.Max(1,Mathf.Max(Mathf.Abs(a-x),Mathf.Abs(b-y)));
+                for(int i=0;i<=n;i++)Dot(x+(a-x)*i/(float)n,y+(b-y)*i/(float)n,w*.5f,c);
+            }
+            void Poly(int color,params int[] points)
+            {
+                Color32 c=Tone(color);
+                for(int y=0;y<N;y++)for(int x=0;x<N;x++)
+                {
+                    bool inside=false;
+                    for(int a=0,b=points.Length-2;a<points.Length;b=a,a+=2)
+                    {
+                        int y1=points[a+1],y2=points[b+1];
+                        if((y1>y)!=(y2>y) && x<points[a]+(points[b]-points[a])*(y-y1)/(float)(y2-y1))inside=!inside;
+                    }
+                    if(inside)pixels[(N-1-y)*N+x]=c;
+                }
+            }
+            void Star(int x,int y,int r,int c)
+            {
+                int h=r/3;
+                Poly(c,x,y-r,x+h,y-h,x+r,y,x+h,y+h,x,y+r,x-h,y+h,x-r,y,x-h,y-h);
+            }
+            void Coin(int x,int y,int r)
+            {
+                Dot(x,y+5,r+2,ink);Dot(x,y+4,r,bronze);Dot(x,y,r,light);
+                Dot(x,y,r-4,sun);Dot(x,y,r-10,bronze);Dot(x,y+2,r-13,sun);
+                Star(x,y,r/2,light);
+            }
+            Dot(64,64,57,ink);
+            if(id==Orbit.Shield || id==Orbit.Insurance)
+            {
+                Poly(light,64,10,108,27,103,76,88,99,64,117,40,99,25,76,20,27);
+                Poly(sun,64,12,107,28,102,76,88,98,64,116);
+                Poly(deep,64,21,98,33,94,73,82,93,64,106,46,93,34,73,30,33);
+                Poly(mint,64,21,64,106,46,93,34,73,30,33);
+                if(id==Orbit.Shield){Line(45,61,59,75,11,ink);Line(59,75,85,46,11,ink);}
+                else Coin(65,61,26);
+            }
+            if(id==Orbit.Rewind)
+            {
+                Dot(66,64,42,indigo);Dot(66,64,35,ink);
+                Line(66,64,66,41,7,light);Line(66,64,86,73,7,light);
+                Dot(66,64,6,sun);
+                for(int a=-118;a<178;a++)
+                    Dot(66+46*Mathf.Cos(a*Mathf.Deg2Rad),64+46*Mathf.Sin(a*Mathf.Deg2Rad),5,mint);
+                Poly(mint,13,44,27,12,47,44);
+            }
+            if(id==Orbit.Coin){Coin(64,61,45);Star(99,27,14,cream);Star(23,94,8,light);}
+            if(id==Orbit.Profit)
+            {
+                for(int j=0;j<3;j++)for(int k=0;k<=j;k++)
+                {
+                    int x=20+j*32,y=102-k*13;
+                    Poly(bronze,x,y,x+25,y,x+25,y+8,x,y+8);
+                    Line(x+1,y,x+24,y,5,sun);
+                }
+                Line(20,69,47,43,10,mint);Line(47,43,66,56,10,mint);Line(66,56,96,26,10,mint);
+                Poly(mint,77,18,108,14,104,46);
+            }
+            if(id==Orbit.Push)
+            {
+                Poly(blue,15,32,65,17,86,91,36,106);
+                Poly(light,59,16,114,30,95,108,40,94);
+                Line(58,51,91,59,9,indigo);Line(54,67,87,75,9,indigo);
+            }
+            if(id==Orbit.DoubleWin){Coin(47,46,33);Coin(80,79,33);Star(99,24,12,mint);}
+            if(id==Orbit.Series)
+            {
+                Poly(bronze,12,39,42,61,64,21,86,61,116,39,100,98,28,98);
+                Poly(sun,12,32,42,54,64,14,86,54,116,32,98,87,30,87);
+                Star(64,65,16,red);
+                Line(31,102,97,102,9,light);
+                Dot(13,30,7,light);Dot(64,14,7,light);Dot(115,30,7,light);
+            }
+            tex.SetPixels32(pixels);tex.Apply(true,true);
+            return badges[id]=tex;
+        }
+
         void DrawGoods(float mid)
         {
-            Panel(mid-275,188,550,257,teal);
-            Text(mid-255,198,347,30,"ЛАВКА   /   ДЕНЬ "+game.round,20,cream,true);
-            Text(mid+99,199,158,28,"БИЛЕТЫ   "+game.tickets,17,gold);
-            Text(mid-255,226,489,23,"Общий запас команды  •  Новые товары завтра",14,muted,true);
+            Rounded(mid-293,135,586,319,16,navy);
+            Text(mid-270,141,370,35,"ЛАВКА   /   ДЕНЬ "+game.round,19,cream,true);
+            Text(mid+108,144,160,28,"БИЛЕТЫ   "+game.tickets,17,gold);
             for(int i=0;i<3;i++)
             {
-                float x=mid-260+i*176;
+                float x=mid-279+i*189;
                 int item=game.Offer(i),price=Orbit.Prices[item];
                 bool owned=game.Has(item),canBuy=!owned && game.tickets>=price;
-                int accent=i==0?teal:i==1?gold:0xdf9dff;
-                Rounded(x,260,168,170,11,tile);
-                Rounded(x+57,268,54,4,2,accent);
-                Text(x,278,168,30,Orbit.Goods[item],17,accent);
-                Text(x+4,308,160,55,Orbit.Effects[item],15,cream);
+                bool once=item==Orbit.Coin || item==Orbit.DoubleWin;
+                int accent=item<2?teal:once?gold:0xc8afff;
+                Rounded(x,181,180,258,11,tile);
+                Text(x,188,180,20,item<2?"КОМАНДЕ":once?"ЛИЧНО  /  1 РАЗ":"ЛИЧНО  /  ДЕНЬ",12,accent);
+                GUI.DrawTexture(new Rect(x+51,211,78,78),Badge(item));
+                Text(x,288,180,30,Orbit.Goods[item],17,accent);
+                Text(x+3,316,174,52,Orbit.Effects[item],14,cream);
                 if(canBuy)
                 {
-                    if(Btn(x+8,372,152,"КУПИТЬ   /   "+price+" Б.",teal,46))Act(100+i);
+                    if(Btn(x+9,378,162,"КУПИТЬ   /   "+price+" Б.",teal,48))Act(100+i);
                 }
-                else Text(x,372,168,46,owned?"КУПЛЕНО":"НУЖНО  "+price+" Б.",15,owned?teal:muted);
+                else Text(x,378,180,48,owned?"КУПЛЕНО":"НУЖНО  "+price+" Б.",15,owned?teal:muted);
             }
         }
 
@@ -451,7 +562,7 @@ namespace Luna
             if (p.owner >= 0)
             {
                 string owner = p.owner < 6 ? calls[p.owner] : "ГОСТЬ";
-                string status = owner + "  •  " + p.bet;
+                string status = owner + (p.free?" • ФРИБЕТ ":"  •  ") + p.bet;
                 if (!p.Moving)
                 {
                     if (p.gross >= 0)

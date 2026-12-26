@@ -36,22 +36,28 @@ namespace Luna
             }
             return names.Length==0?"ЛАУНЖ":room==6?"VIP "+names:names;
         }
-        public static readonly string[] Goods={"ЩИТ","ЧАСЫ","МАГНИТ","КРОССОВКИ","ЧАЕВЫЕ","ТАЛИСМАН","КОШЕЛЁК","ПРУЖИНЫ"};
-        public static readonly string[] Effects={"Вернут ставку\nпри проигрыше","+18 секунд\nк смене","Жетоны ×2\nрадиус 3 м","+25% к скорости\nспринта","Вдвое больше\nза баром","+25% к первой\nприбыли","+120 монет\nсразу","+20% к силе\nпрыжка"};
-        public static readonly int[] Prices={2,2,2,1,2,1,2,1};
+        public const int Shield=0,Rewind=1,Coin=2,Profit=3,Insurance=4,Push=5,DoubleWin=6,Series=7;
+        public static readonly string[] Goods={"ЩИТ","ОТМОТКА","ФРИБЕТ","ДИВИДЕНДЫ","СТРАХОВКА","НИЧЬЯ","ДУБЛЬ","СЕРИЯ"};
+        public static readonly string[] Effects={
+            "Возврат первой\nпроигранной ставки","При 10 с на таймере\nвернёт 30 секунд","Бесплатная ставка\nЛимит от 100",
+            "+20% к прибыли\nс каждой победы","На 25% меньше\nпотерь со ставок","Ничья в блэкджеке\n+25% от ставки",
+            "Удвоит прибыль\nс первой победы","За 3 победы подряд\nот 100 монет"};
+        public static readonly int[] Prices={2,2,1,2,2,1,1,2};
         public int bought;
-        public int Offer(int slot)=>(3*(round-1)+offerOffsets[slot])%Goods.Length;
-        static readonly int[] offerOffsets={0,1,3};
+        public int Offer(int slot)=>(3*(round-1)+slot)%Goods.Length;
         public bool Has(int item)=>(bought&(1<<item))!=0;
-        public int TokenValue=>(Has(2)?70:35)*Scale;
-        public int BarTips=>(Has(4)?150:75)*Scale;
+        public int TokenValue=>35*Scale;
+        public int BarTips=>75*Scale;
+        public int FreeLimit=>100*Scale;
+        public int Funds(Guest g)=>g.Owns(Coin)?Math.Max(bank,FreeLimit):bank;
         public bool CanCollect(Guest g)
         {
             if(route!=Stop.Casino || beacon<0 || seconds<=0)return false;
             float dx=g.x-(beacon%2==0?-6:6),dz=g.z-(beacon<2?-7:7);
-            return dx*dx+dz*dz<=(Has(2)?9f:3.24f);
+            return dx*dx+dz*dz<=3.24f;
         }
-        public bool charm;
+        public bool rewind;
+        public float rewindNotice;
         void Purchase(Guest g,int slot)
         {
             if(!AtShop(g))return;
@@ -59,10 +65,9 @@ namespace Luna
             if(Has(item) || tickets<Prices[item])return;
             tickets-=Prices[item];
             bought|=1<<item;
-            if(item==0)shields++;
-            if(item==1)seconds+=18;
-            if(item==5)charm=true;
-            if(item==6)bank+=120;
+            if(item==Shield)shields++;
+            else if(item==Rewind)rewind=true;
+            else g.perks|=1<<item;
         }
         public static bool AtElevator(Guest g) => Math.Abs(g.x)<2.8f && g.z<-17.75f;
         public bool InPlay => Array.Exists(tables,p=>p.Busy);
@@ -403,7 +408,7 @@ namespace Luna
                 w.Write(a.plan);w.Write(a.time);w.Write(a.roll);w.Write(a.rounds);w.Write(a.purse);
                 w.Write(a.table);w.Write(a.x);w.Write(a.z);w.Write(a.yaw);w.Write(a.playTime);w.Write(a.first);w.Write(a.second);w.Write(a.won);
             }
-            w.Write(bought);w.Write(charm);
+            w.Write(bought);w.Write(rewind);w.Write(rewindNotice);
             w.Write(level); w.Write(jackpot);w.Write((byte)route);w.Write(trip);w.Write(boarding);w.Write(destination);
             foreach(var v in crowd)
             {
@@ -419,7 +424,7 @@ namespace Luna
                 a.plan=r.ReadByte();a.time=r.ReadSingle();a.roll=r.ReadByte();a.rounds=r.ReadByte();a.purse=r.ReadInt32();
                 a.table=r.ReadInt32();a.x=r.ReadSingle();a.z=r.ReadSingle();a.yaw=r.ReadSingle();a.playTime=r.ReadSingle();a.first=r.ReadInt32();a.second=r.ReadInt32();a.won=r.ReadBoolean();
             }
-            bought=r.ReadInt32();charm=r.ReadBoolean();
+            bought=r.ReadInt32();rewind=r.ReadBoolean();rewindNotice=r.ReadSingle();
             level=r.ReadInt32();jackpot=r.ReadInt32();route=(Stop)r.ReadByte();trip=r.ReadSingle();boarding=r.ReadSingle();destination=r.ReadInt32();
             for(int i=0;i<crowd.Length;i++)
                 if(r.ReadBoolean()) crowd[i]=new Visitor{x=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),target=r.ReadInt32(),amazed=r.ReadBoolean()};

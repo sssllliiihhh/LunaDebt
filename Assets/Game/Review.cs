@@ -96,6 +96,8 @@ namespace Luna
             menu = false;
             Begin();
             yield return SaveFrame("Home");
+            Me.x=-3.5f;Me.z=-3;yaw=-8;pitch=-8;
+            yield return SaveFrame("Shutters");
             Me.x=1;Me.z=-4.45f;yaw=103;pitch=21;
             yield return SaveFrame("Bed");
             Me.x=2.73f;Me.z=-2.54f;yaw=141;pitch=45;Act(91);
@@ -167,6 +169,7 @@ namespace Luna
             yield return SaveFrame("Carry");
             Me.x=-3;Me.z=-2;yaw=-90;
             yield return SaveFrame("ShopTomorrow");
+            game.round=3;yield return SaveFrame("ShopThird");game.round=2;
             Me.x=0;yaw=0;
             Me.x=0;Me.z=4;Act(80);game.Tick(5);Me.z=5;Act(70);game.Tick(3);
             game.bank=0;Me.z=-19;Act(84);game.Tick(3);Me.z=-5;Act(80);game.Tick(5);

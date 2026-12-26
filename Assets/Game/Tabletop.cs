@@ -194,7 +194,8 @@ namespace Luna
             {
                 if(id!=Me.table){Hint("Вернитесь к раздаче");return;}
                 if(f==0){Hint("Ещё карту или хватит?");return;}
-                if(f==3 && (game.level<3 || Me.cards.Length!=2 || game.bank<Me.stake)){Hint("Удвоение с 3 этажа при двух картах");return;}
+                if(f==3 && game.tables[id].free){Hint("Фрибет нельзя удвоить");return;}
+                if(f==3 && (game.level<3 || Me.cards.Length!=2 || game.Funds(Me)<Me.stake)){Hint("Удвоение с 3 этажа при двух картах");return;}
                 Act(f);return;
             }
             if(kind==4)
@@ -205,7 +206,7 @@ namespace Luna
             if(kind==2 && f>=52)
             {
                 int step=game.MinBet(id);
-                stake=Mathf.Clamp(stake+(f==52?-step:step),step,Mathf.Max(step,Mathf.Min(game.MaxBet(id),game.bank)));
+                stake=Mathf.Clamp(stake+(f==52?-step:step),step,Mathf.Max(step,Mathf.Min(game.MaxBet(id),game.Funds(Me))));
                 fresh=true;
                 return;
             }
@@ -217,7 +218,7 @@ namespace Luna
                 if(f==PlayKey)
                 {
                     if(total==0){Hint("Поставьте фишки на поле");return;}
-                    if(total>game.bank){Hint("В банке не хватает фишек");return;}
+                    if(total>game.Funds(Me)){Hint("В банке не хватает фишек");return;}
                     if(wire==null)game.Action(seat,0,0,draft);
                     else
                     {
@@ -228,14 +229,14 @@ namespace Luna
                     ClearDraft(-1);
                     return;
                 }
-                if(stake<game.MinBet(id) || stake+total>Mathf.Min(game.MaxBet(id),game.bank))
+                if(stake<game.MinBet(id) || stake+total>Mathf.Min(game.MaxBet(id),game.Funds(Me)))
                 {Hint("Проверьте сумму и лимит стола");return;}
                 draft[f]+=stake;total+=stake;return;
             }
             if(kind==6 && f!=PlayKey){runner=f;return;}
             if(kind==1 && f!=0){Hint("Сначала нажмите «Раздать»");return;}
             if(kind==3 && f==3 && game.level<2){Hint("Дубль откроется на втором этаже");return;}
-            if(stake<game.MinBet(id) || stake>Mathf.Min(game.MaxBet(id),game.bank)){Hint("Проверьте ставку");return;}
+            if(stake<game.MinBet(id) || stake>Mathf.Min(game.MaxBet(id),game.Funds(Me))){Hint("Проверьте ставку");return;}
             Act(kind==6?runner:f);
         }
     }

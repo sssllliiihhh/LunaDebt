@@ -143,8 +143,15 @@ namespace Luna
                 for(int j=0;j<3;j++)
                 {
                     float y=1.32f+j*.65f;
-                    V a=P(s*4-1.45f,y,.52f),b=P(s*4+1.44f,y+(j==1?-.32f:.51f),.52f);
-                    h.Quad(a,b,b+U*.21f,a+U*.21f,j==0?wood:plank);
+                    float depth=j==1?.424f:.493f;
+                    V a=P(s*4-1.45f,y,depth),b=P(s*4+1.44f,y+(j==1?-.32f:.51f),depth);
+                    V up=U*.21f,back=V.UnitZ*.058f;
+                    int color=j==0?wood:plank;
+                    h.Quad(a,b,b+up,a+up,color);
+                    h.Quad(a+up,b+up,b+up+back,a+up+back,Shade(color,1.2f));
+                    h.Quad(a,b,b+back,a+back,Shade(color,.63f));
+                    foreach(var end in new[]{a,b})
+                        h.Quad(end,end+up,end+up+back,end+back,Shade(color,.74f));
                 }
                 for(int j=0;j<5;j++)h.Box(P(s*5.8f,2.2f,-7+j*1.86f),.23f,4.4f,.2f,wood);
             }

@@ -238,11 +238,44 @@ class Check
             }
         }
         Is(offered==255);
-        market.round=1;market.bought=1<<2;market.beacon=0;Enter(market);
-        buyer.x=-6;buyer.z=-9.8f;
+        market.round=1;market.rewind=false;market.bought=0;market.beacon=0;Enter(market);
+        buyer.x=-6;buyer.z=-8.5f;
         int startingBank=market.bank;
         Is(market.CanCollect(buyer));market.Action(0,81,0);
-        Is(market.bank==startingBank+70 && !market.CanCollect(buyer));
+        Is(market.bank==startingBank+35 && !market.CanCollect(buyer));
+        var buffs=new Orbit(123);buffs.Add();buffs.Add();buffs.Start(0);
+        var member=buffs.team[0];member.x=-3;member.z=-2;buffs.tickets=20;
+        buffs.Action(0,102,0);buffs.Action(0,101,0);
+        Is(member.Owns(Orbit.Coin) && !buffs.team[1].Owns(Orbit.Coin) && buffs.rewind);
+        Enter(buffs);member.x=0;member.z=-6;buffs.bank=0;buffs.Action(0,0,20);
+        var paid=buffs.tables[0];
+        Is(paid.free && paid.gross>=20 && !member.Owns(Orbit.Coin) && buffs.bank==0);
+        buffs.Tick(5);Is(buffs.bank==paid.gross-20);
+        buffs.seconds=11;buffs.Tick(2);Is(!buffs.rewind && buffs.seconds==39);
+        member.perks=(1<<Orbit.Profit)|(1<<Orbit.Insurance);
+        for(int k=0;k<24;k++){
+            int who=k%2;
+            buffs.team[who].x=0;buffs.team[who].z=-6;
+            buffs.seconds=100;buffs.bank=500;buffs.flux=0;
+            buffs.Action(who,0,20);
+            var spin=buffs.tables[0];
+            Is(spin.owner==who && spin.gross==(Orbit.Red(spin.a)?(who==0?44:40):(who==0?5:0)));
+            buffs.Tick(5);
+        }
+        member.x=14;member.z=-6;
+        member.perks=(1<<Orbit.DoubleWin)|(1<<Orbit.Series)|(1<<Orbit.Push);
+        int hands=0;
+        for(int attempt=0;hands<4 && attempt<12;attempt++){
+            buffs.bank=500;buffs.flux=0;buffs.seconds=100;buffs.shift=30;
+            buffs.Action(0,0,20);buffs.Tick(2);
+            if(buffs.tables[1].gross>=0){buffs.Tick(5);continue;}
+            member.cards="TT";member.dealer=hands==3?"TT":"T8";
+            buffs.Action(0,2,0);
+            Is(buffs.tables[1].gross==new[]{60,40,140,25}[hands]);
+            hands++;buffs.Tick(5);
+        }
+        Is(hands==4 && member.wins==0 && !member.Owns(Orbit.DoubleWin));
+        Console.WriteLine("PASS free wager, rewind, personal payouts, insurance, double, streak and blackjack push");
         var party=new Orbit(94);party.Add();party.Start(0,true);Enter(party);
         var winner=party.team[0];winner.x=0;winner.z=-6;
         party.Action(0,0,120);party.tables[0].gross=300;
@@ -264,7 +297,7 @@ class Check
             peak=Math.Max(peak,cheers);
         }
         Is(peak==3);
-        Console.WriteLine("PASS 450 crowd frames, three simultaneous spectators and magnet pickup");
+        Console.WriteLine("PASS 450 crowd frames, three simultaneous spectators and manual pickup");
         int kindsSeen=0;
         for(int run=0;run<30;run++)
         {

@@ -7,6 +7,8 @@ namespace Luna
     {
         public float x, z, yaw, gesture, wait, height, velocity;
         public bool sprinting,seated;
+        public int perks,wins;
+        public bool Owns(int item)=>(perks&(1<<item))!=0;
         public int pose, table = -1, delta, serial, stake;
         public string result = "", cards = "", dealer = "";
         public float handTime;
@@ -23,6 +25,7 @@ namespace Luna
         public string cards = "", dealer = "";
         public float age, duration;
         public int[] chips;
+        public bool free;
         public bool Busy => owner >= 0 && (age < duration + .42f || gross < 0);
         public bool Moving => owner >= 0 && age < duration;
     }
@@ -149,7 +152,7 @@ namespace Luna
             }
 
             for(int i=0;i<2;i++) residents[i]=new Resident();
-            bought=0;charm=false;
+            bought=0;rewind=false;rewindNotice=0;
             shields = progress = 0;
             task=rng.Next(3);
             for (int i = 0; i < tables.Length; i++)
@@ -199,7 +202,7 @@ namespace Luna
             if(phase!=1 || Transit || g.seated || (route==Stop.Casino && seconds<=0))return;
             if (float.IsNaN(dx + dz + yaw) || Math.Abs(dx) > 1 || Math.Abs(dz) > 1 || Math.Abs(yaw) > 100000)
                 return;
-            float s = (g.sprinting?(Has(3)?10.3125f:8.25f):4.7f) * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
+            float s = (g.sprinting?8.25f:4.7f) * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
             int steps=Math.Max(1,(int)Math.Ceiling(s/.12f));
             for(int i=0;i<steps;i++)
             {
@@ -235,6 +238,8 @@ namespace Luna
             TickCrowd(dt);
             bonus -= dt;
             seconds -= dt;
+            rewindNotice=Math.Max(0,rewindNotice-dt);
+            if(rewind && seconds<=10){seconds+=30;rewind=false;rewindNotice=3;}
             shift -= dt;
             charge = Math.Max(0, charge - dt);
             if (shift <= 0 && seconds>0)
@@ -257,7 +262,7 @@ namespace Luna
                 p.age += dt;
                 if (moving && !p.Moving && p.gross >= 0)
                 {
-                    bank += p.gross;
+                    bank += p.gross-(p.free?p.bet:0);
                     if(p.owner<6 && team[p.owner]!=null)
                     {
                         int gain=p.gross-p.bet;
@@ -317,13 +322,25 @@ namespace Luna
             if (g.table != 4)
             {
                 var p = tables[g.table];
-                if(gross>bet && charm){gross+=Math.Max(1,(gross-bet)/4);charm=false;}
-                if (gross < bet && shields > 0)
+                // Gross includes the stake. For a sponsored wager only net winnings are credited.
+                int profit=gross-bet;
+                if(profit>0)
                 {
-                    gross = bet;
-                    shields--;
+                    if(g.Owns(Profit))gross+=Math.Max(1,profit/5);
+                    if(g.Owns(DoubleWin)){gross+=profit;g.perks&=~(1<<DoubleWin);}
+                    if(g.Owns(Series) && ++g.wins==3){gross+=100*Scale;g.wins=0;}
                 }
-
+                else
+                {
+                    g.wins=0;
+                    if(profit==0 && Kind(g.table)==1 && g.Owns(Push))gross+=Math.Max(1,bet/4);
+                    if(profit<0)
+                    {
+                        if(p.free)gross=bet;
+                        else if(shields>0){gross=bet;shields--;}
+                        else if(g.Owns(Insurance))gross+=(-profit+3)/4;
+                    }
+                }
                 p.gross = gross;
                 if (Kind(g.table) == 1)
                 {
@@ -386,7 +403,7 @@ namespace Luna
             }
             if(choice==91)
             {
-                if(g.height==0 && g.velocity==0)g.velocity=Has(7)?7.68f:6.4f;
+                if(g.height==0 && g.velocity==0)g.velocity=6.4f;
                 return;
             }
             if(choice==93 || choice==94){g.sprinting=choice==93;return;}
@@ -416,7 +433,7 @@ namespace Luna
                     return;
                 var hand = tables[g.table];
                 hand.added = 0;
-                if(choice==3 && level>=3 && g.cards.Length==2 && bank>=g.stake)
+                if(choice==3 && !hand.free && level>=3 && g.cards.Length==2 && bank>=g.stake)
                 {
                     bank-=g.stake;
                     g.stake*=2;
@@ -464,7 +481,7 @@ namespace Luna
                 }
             }
             int lastChoice=kind>=7?(kind==9?2:1):kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? (level>=2?3:2) : 0;
-            if (bet<MinBet(t) || bet>MaxBet(t) || bet>bank || choice<0 || choice>lastChoice)
+            if (bet<MinBet(t) || bet>MaxBet(t) || bet>Funds(g) || choice<0 || choice>lastChoice)
                 return;
             if (tables[t].Busy)
                 return;
@@ -478,7 +495,9 @@ namespace Luna
             };
             tables[t] = play;
             g.table = t;
-            bank -= bet;
+            play.free=g.Owns(Coin) && bet<=FreeLimit;
+            if(play.free)g.perks&=~(1<<Coin);
+            else bank-=bet;
             g.stake = bet;
             if(kind>=7)
             {
@@ -597,7 +616,7 @@ namespace Luna
                     w.Write(p.a);
                     w.Write(p.b);
                     w.Write(p.c);
-                    w.Write(p.bet);
+                    w.Write(p.bet);w.Write(p.free);
                     w.Write(p.gross);
                     w.Write(p.added);
                     w.Write(p.cards);
@@ -632,7 +651,7 @@ namespace Luna
                     w.Write(g.table);
                     w.Write(g.delta);
                     w.Write(g.serial);
-                    w.Write(g.stake);
+                    w.Write(g.stake);w.Write(g.perks);w.Write(g.wins);
                     w.Write(g.result);
                     w.Write(g.cards);
                     w.Write(g.dealer);
@@ -662,7 +681,7 @@ namespace Luna
                     p.a = r.ReadInt32();
                     p.b = r.ReadInt32();
                     p.c = r.ReadInt32();
-                    p.bet = r.ReadInt32();
+                    p.bet = r.ReadInt32();p.free=r.ReadBoolean();
                     p.gross = r.ReadInt32();
                     p.added = r.ReadInt32();
                     p.cards = r.ReadString();
@@ -696,7 +715,7 @@ namespace Luna
                             table = r.ReadInt32(),
                             delta = r.ReadInt32(),
                             serial = r.ReadInt32(),
-                            stake = r.ReadInt32(),
+                            stake = r.ReadInt32(),perks=r.ReadInt32(),wins=r.ReadInt32(),
                             result = r.ReadString(),
                             cards = r.ReadString(),
                             dealer = r.ReadString(),

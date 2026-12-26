@@ -76,7 +76,7 @@ namespace Luna
             register.position=cam.ScreenToWorldPoint(new Vector3(safe.x+121*px,safe.center.y-31*px,distance+unit*5));
             register.localScale=new Vector3(unit,unit,unit*.2f);
             amountDisplay.text=stake.ToString();
-            amountDisplay.color=Tone(stake<game.MinBet(id)||stake>game.MaxBet(id)||stake>game.bank?pink:teal);
+            amountDisplay.color=Tone(stake<game.MinBet(id)||stake>game.MaxBet(id)||stake>game.Funds(Me)?pink:teal);
             for(int i=0;i<keys.Length;i++)
             {
                 var pos=keys[i].localPosition;
@@ -88,7 +88,7 @@ namespace Luna
         {
             if(i>=12)
             {
-                int max=Mathf.Min(game.MaxBet(id),game.bank);
+                int max=Mathf.Min(game.MaxBet(id),game.Funds(Me));
                 stake=i==12?game.MinBet(id):Mathf.Max(game.MinBet(id),max/(i==13?4:i==14?2:1));
             }
             else if(i==9)stake=0;
