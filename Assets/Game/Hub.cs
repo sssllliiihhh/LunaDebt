@@ -126,7 +126,7 @@ public sealed class Hub
         }
 
         if (p.quiet < .35f && p.room.game.phase == 1)
-            Orbit.Move(p.room.game.team[p.id], p.x, p.z, p.yaw, dt);
+            p.room.game.Move(p.room.game.team[p.id], p.x, p.z, p.yaw, dt);
     }
 
     public void Run()

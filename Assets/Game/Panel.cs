@@ -1,5 +1,6 @@
 ﻿#if UNITY_5_3_OR_NEWER
 using UnityEngine;
+using Stop=Luna.Orbit.Stop;
 
 namespace Luna
 {
@@ -151,8 +152,21 @@ namespace Luna
                 return;
             }
 
-            if (!atTable && watch < 0)
-                Markers();
+            if(game.Transit)
+            {
+                bool car=game.route==Stop.Outbound || game.route==Stop.Return;
+                bool returning=game.route==Stop.Return;
+                float u=Mathf.Clamp01(journeyClock/(car?Orbit.DriveTime:Orbit.LiftTime));
+                string caption=game.route==Stop.Outbound?"В КАЗИНО":returning?(u<.48f?"ПРОВЕРКА КВОТЫ":game.bank>=game.quota?"КВОТА ВЫПОЛНЕНА":"КВОТА НЕ ВЫПОЛНЕНА"):
+                    game.route==Stop.Descent?"СПУСК   /   1 ЭТАЖ":"ЭТАЖ "+game.destination+"   /   "+Orbit.Titles[game.destination-1];
+                Panel(mid-225,402,450,102);
+                Text(mid-221,409,442,38,caption,23,gold);
+                string note=returning?"Банк "+game.bank+"   /   Квота "+game.quota:car?"День "+game.round+"   •   Grand Royale":game.route==Stop.Descent?"К лимузину":Orbit.Perks[game.destination-1];
+                Text(mid-218,447,436,35,note,17);
+                Fill(mid-213,490,426*u,5,teal);
+                return;
+            }
+            if (!atTable && watch < 0 && Inside)Markers();
             int sec = Mathf.Max(0, Mathf.CeilToInt(game.seconds));
             Panel(14, 12, 330, 66, teal);
             Text(20, 17, 148, 22, "ОБЩИЙ БАНК", 12, muted);
@@ -160,8 +174,8 @@ namespace Luna
             Text(167, 17, 161, 22, "КВОТА", 12, muted);
             Text(167, 37, 161, 38, game.quota.ToString(), 25, gold);
             Panel(mid - 94, 12, 188, 66, sec < 40 ? pink : gold);
-            Text(mid - 92, 14, 184, 37, (sec / 60) + ":" + (sec % 60).ToString("00"), 26, sec < 40 ? pink : cream);
-            Text(mid - 94, 51, 188, 22, game.flux==4?"Премия +"+60*game.Scale:events[game.flux], 14, muted);
+            Text(mid-92,14,184,37,Inside?(sec/60)+":"+(sec%60).ToString("00"):game.route==Stop.Home?"ДОМ":game.route==Stop.Pickup?"ВЫХОД":"ЛОББИ",24,Inside && sec<40?pink:cream);
+            Text(mid - 94, 51, 188, 22, !Inside?(game.route==Stop.Home?"Подготовка":game.route==Stop.Pickup?"Конец дня":"Выбор этажа"):game.flux==4?"Премия +"+60*game.Scale:events[game.flux], 14, muted);
             Fill(mid - 94, 75, 188 * Mathf.Clamp01(game.shift / 30), 3, teal);
             Panel(width - 259, 12, 184, 56, gold);
             Text(width - 258, 16, 182, 25, "ДЕНЬ " + game.round + "   /   ЭТАЖ " + game.level, 14, gold);
@@ -189,8 +203,11 @@ namespace Luna
                 Text(mid - 220, 80, 440, 32, calls[game.collector] + "   •   ЖЕТОН   +"+35*game.Scale, 16, gold);
             if (watch < 0 && !atTable)
             {
-                int t = Orbit.Near(Me.x, Me.z);
-                if(Btn(width-185,145,171,Floor.Rooms[Floor.Room(Me.x,Me.z)]+"   ◇",tile,39)) mapOpen=!mapOpen;
+                if(Btn(width-154,286,137,fast?"БЕГ   •   ВКЛ":"СПРИНТ",fast?teal:tile,50))sprintButton=!sprintButton;
+                if(Btn(width-154,348,137,"ПРЫЖОК",tile,55))Act(91);
+                int t=Inside?Orbit.Near(Me.x,Me.z):-1;
+                if(!game.Available(t))t=-1;
+                if(Inside && Btn(width-185,145,171,Floor.Rooms[Floor.Room(Me.x,Me.z)]+"   ◇",tile,39)) mapOpen=!mapOpen;
                 if(mapOpen && !Orbit.AtElevator(Me)) DrawMap(mid);
                 if(t>=0 && !mapOpen && !InReach)
                 {
@@ -210,23 +227,24 @@ namespace Luna
                         }
                     }
                 }
-                if (t < 0 && !InReach && !Orbit.AtCashier(Me))
-                    Fill(mid - 232, 475, 464, 38, navy, .9f);
-                if(Orbit.AtElevator(Me))
+                if(game.AtLift(Me))DrawElevator(mid);
+                else if(!Inside)
                 {
-                    DrawElevator(mid);
-                    EndDayButton();
-                }
-                else if (Orbit.AtBoss(Me))
-                {
-                    if (Btn(mid - 216, 445, 202, "ЩИТ  /  2 БИЛ."))
-                        Act(82);
-                    if (Btn(mid + 4, 445, 202, "+18 С  /  2 БИЛ."))
-                        Act(83);
-                }
-                else if (Orbit.AtCashier(Me))
-                {
-                    EndDayButton();
+                    string hint=game.route==Stop.Home?"Снаряжение слева   •   Лимузин во дворе":game.route==Stop.Entrance?"Пройдите к лифту":"Сядьте в лимузин у выхода";
+                    if(game.AtShop(Me))hint="Запас времени   "+Mathf.RoundToInt(game.seconds)+" с    •    Щиты   "+game.shields;
+                    if(game.boarding>0)hint="Отправление через "+Mathf.CeilToInt(game.boarding)+" с   •   "+game.Boarded+" / "+game.Count;
+                    else if(Me.seated)hint="В машине   •   Ждём команду";
+                    Rounded(mid-227,473,454,40,10,navy);
+                    Text(mid-225,473,450,40,hint,16,gold);
+                    if(game.AtShop(Me))
+                    {
+                        Panel(mid-212,304,424,127);
+                        Text(mid-205,308,410,47,"СНАРЯЖЕНИЕ   /   "+game.tickets+" БИЛ.",18,gold);
+                        if(Btn(mid-200,363,193,"ЩИТ  /  2 БИЛ.",teal,54))Act(82);
+                        if(Btn(mid+5,363,193,"+18 С  /  2 БИЛ.",tile,54))Act(83);
+                    }
+                    if(Me.seated && Btn(mid-165,409,330,"ВЫЙТИ ИЗ МАШИНЫ",tile,48))Act(85);
+                    if(game.AtCar(Me) && !Me.seated && Btn(mid-182,403,364,game.route==Stop.Home?"СЕСТЬ   /   В КАЗИНО":"СЕСТЬ   /   ЗАВЕРШИТЬ ДЕНЬ",teal,55))Act(80);
                 }
                 else if (InReach)
                 {
@@ -239,13 +257,15 @@ namespace Luna
                         atTable = true;
                 }
                 else
-                    Text(mid - 250, 476, 500, 35, game.bank >= game.quota ? "Квота выполнена   •   Касса или лифт" : game.progress >= 3 ? "VIP открыт   •   Лимиты ×3" : "Контракт   /   " + Orbit.Names[game.task] + "   " + game.progress + " из 3    +2 билета", 16, gold);
+                {
+                    Fill(mid-232,475,464,38,navy,.9f);
+                    Text(mid - 250, 476, 500, 35, game.bank >= game.quota ? "Квота выполнена   •   К лифту" : game.progress >= 3 ? "VIP открыт   •   Лимиты ×3" : "Контракт   /   " + Orbit.Names[game.task] + "   " + game.progress + " из 3    +2 билета", 16, gold);
+                }
                 float x = left < 0 ? 126 : (origin.x - safe.x) / scale, y = left < 0 ? 407 : 270 + (safe.center.y - origin.y) / scale;
                 Disc(x, y, 69, cream, .17f);
                 Disc(x + pad.x * 47, y - pad.y * 47, 27, teal, .84f);
-                for (int i = 0; i < 3; i++)
-                    if (Btn(17 + i * 102, 92, 96, i == 0 ? "ПРИВЕТ" : i == 1 ? "ПРЫЖОК" : "ТАНЕЦ", tile, 40))
-                        Act(90 + i);
+                if(Btn(17,92,96,"ПРИВЕТ",tile,40))Act(90);
+                if(Btn(121,92,96,"ТАНЕЦ",tile,40))Act(92);
                 int row = 0;
                 for (int i = 0; i < 6; i++)
                     if (i != seat && game.team[i] != null)
@@ -254,7 +274,7 @@ namespace Luna
                             watch = i;
                     }
 
-                if(!mapOpen && !Orbit.AtElevator(Me)) Text(mid - 10, 260, 20, 20, "•", 18, teal);
+                if(!mapOpen && !game.AtLift(Me)) Text(mid - 10, 260, 20, 20, "•", 18, teal);
             }
             else
                 Board(mid);
@@ -275,20 +295,6 @@ namespace Luna
         }
 
         float confirmEnd;
-        void EndDayButton()
-        {
-            bool failed=game.bank<game.quota;
-            bool confirm=Time.time<confirmEnd;
-            if(failed && seat!=game.Leader)return;
-            string caption=game.InPlay?"ИДЁТ ИГРА":!failed?"ЗАВЕРШИТЬ ДЕНЬ":confirm?"ПОДТВЕРДИТЬ ПРОВАЛ":"СДАТЬСЯ";
-            if(Btn(width-242,339,222,caption,failed?pink:gold,60) && !game.InPlay)
-            {
-                if(!failed)Act(80);
-                else if(confirm){confirmEnd=0;Act(84);}
-                else confirmEnd=Time.time+3;
-            }
-        }
-
         bool mapOpen;
         void DrawMap(float mid)
         {
@@ -342,12 +348,18 @@ namespace Luna
                 Text(a.x - w / 2, a.y - 14, w, 28, s, 15, color);
             }
 
-            Mark(new Vector3(14,2.6f,17),"КАССА",gold,144);
-            Mark(new Vector3(0,2.6f,16),"ДИРЕКТОР",gold,144);
+            if(!game.AtLift(Me))
+            {
+                Vector3 toLift=new Vector3(-Me.x,0,-19-Me.z);
+                float angle=Mathf.DeltaAngle(yaw,Mathf.Atan2(toLift.x,toLift.z)*Mathf.Rad2Deg);
+                string direction=Mathf.Abs(angle)<20?"↑":Mathf.Abs(angle)>155?"↓":angle>0?"→":"←";
+                Rounded(width-185,190,171,34,8,navy);
+                Text(width-185,190,171,34,direction+"  ЛИФТ   "+Mathf.RoundToInt(toLift.magnitude)+" м",15,gold);
+            }
             if (game.beacon >= 0)
                 Mark(BatteryLocation + Vector3.up, "ЖЕТОН +"+35*game.Scale, gold, 139);
             int nearest=Orbit.Near(Me.x,Me.z);
-            if(nearest>=0) Mark(Centre(nearest)+Vector3.up*1.85f,Orbit.Names[Orbit.Kind(nearest)],gold,138);
+            if(game.Available(nearest)) Mark(Centre(nearest)+Vector3.up*1.85f,Orbit.Names[Orbit.Kind(nearest)],gold,138);
             for (int i = 0; i < 6; i++)
                 if (actors[i].gameObject.activeSelf)
                     Mark(actors[i].position + Vector3.up * 2.15f, calls[i], colors[i], 96);
@@ -381,7 +393,7 @@ namespace Luna
             if (g == null)
                 return;
             int id = Orbit.Near(g.x, g.z);
-            int t=Orbit.Kind(id);
+            int t=Inside && game.Available(id)?Orbit.Kind(id):-1;
             if (Btn(width - 162, 471, 147, viewing ? "НАЗАД" : "ОТОЙТИ", tile, 48))
             {
                 atTable = false;
@@ -418,6 +430,11 @@ namespace Luna
                 Text(26, 104, 197, 23, status, 14, cream, true);
             }
 
+            if(t>=7)
+            {
+                Rounded(m-217,481,434,37,9,navy);
+                Text(m-215,481,430,37,p.owner>=0 && !p.Moving?p.cards:rules[t-7],16,gold);
+            }
             if(t==2)
             {
                 float x=width-201;

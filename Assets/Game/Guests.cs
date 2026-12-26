@@ -74,7 +74,7 @@ namespace Luna
                 marquee.text="◆   "+currentFloor+"   /   "+Orbit.Titles[currentFloor-1].ToUpper()+"   ◆";
                 playing=false;
             }
-            if(menu || game.phase!=1)
+            if(menu || game.phase!=1 || !Inside)
                 foreach(var v in visitors) v.body.gameObject.SetActive(false);
         }
         void UpdateCrowd(bool close,int near)
@@ -105,16 +105,20 @@ namespace Luna
         }
         void DrawElevator(float mid)
         {
-            Panel(mid-213,98,426,340);
+            Panel(mid-213,98,426,370);
             Text(mid-210,110,420,36,"ЛИФТ   /   "+Orbit.Titles[game.level-1],22,gold);
             for(int i=0;i<6;i++)
             {
-                string caption=(i+1)+"  "+(i<game.Unlocked?Orbit.Titles[i]:"с дня "+(i*3+1));
-                if(Btn(mid-196+i%2*198,156+i/2*57,191,caption,i+1==game.level?gold:tile,50)
+                string caption=(i+1)+"  "+(i<game.Unlocked?(Inside && game.level==i+1?"Вы здесь":Orbit.Titles[i]):"с дня "+(i*3+1));
+                if(Btn(mid-196+i%2*198,156+i/2*57,191,caption,i>=game.Unlocked?navy:i+1==game.Unlocked?gold:tile,50)
                     && i<game.Unlocked && seat==game.Leader && !game.InPlay)Act(70+i);
             }
-            Text(mid-198,337,396,34,Orbit.Perks[game.level-1],17,teal);
+            Text(mid-198,337,396,34,"Доступно • "+Orbit.Perks[game.Unlocked-1],17,teal);
             Text(mid-198,372,396,40,game.InPlay?"Дождитесь окончания ставок":seat==game.Leader?"Вся команда едет вместе":"Этаж выбирает ведущий",16,cream);
+            if(Inside && seat==game.Leader && !game.InPlay && Btn(mid-192,413,384,confirmEnd>Time.time?"ПОДТВЕРДИТЬ СПУСК":"К ЛИМУЗИНУ  /  ЗАКОНЧИТЬ ДЕНЬ",tile,43))
+            {
+                if(confirmEnd>Time.time)Act(84);else confirmEnd=Time.time+3;
+            }
         }
     }
 }

@@ -183,6 +183,8 @@ namespace Luna
             BuildArcade();
             BuildPads();
             BuildHands();
+            BuildJourney();
+            BuildSpecials();
             SetupAudio();
 #if UNITY_EDITOR || (DEVELOPMENT_BUILD && UNITY_STANDALONE)
             RunCaptureIfRequested();
@@ -376,7 +378,7 @@ namespace Luna
                         left = t.fingerId;
                         origin = t.position;
                     }
-                    else if (t.position.x > Screen.width * .4f && right < 0)
+                    else if (t.position.x > Screen.width * .4f && right < 0 && !(t.position.x>Screen.width*.79f && t.position.y<Screen.height*.48f))
                     {
                         right = t.fingerId;
                     }
@@ -457,10 +459,16 @@ namespace Luna
                 return;
             }
 
+            if(previousRoute!=game.route)
+            {
+                playing=false;previousRoute=game.route;journeyClock=0;
+                fast=sprintButton=false;
+            }
+            if(game.Transit){TravelView();return;}
             if (!playing)
             {
                 playing = true;
-                stake=20*game.Scale;
+                stake=Mathf.Max(20*game.Scale,game.MinBet(0));
                 ClearDraft(-1);
                 promptUntil=0;
                 mapOpen=false;
@@ -468,9 +476,10 @@ namespace Luna
                 watch = -1;
                 atTable = false;
                 pitch = 5;
-                yaw = 0;
+                yaw = Me.yaw;
                 sendIn = 0;
-                eye = new Vector3(Me.x, 1.65f, Me.z);
+                eye = District+new Vector3(Me.x, 1.65f, Me.z);
+                cam.transform.rotation=Quaternion.Euler(pitch,yaw,0);
                 Array.Clear(seen, 0, 6);
             }
 
@@ -483,24 +492,31 @@ namespace Luna
                 left = right = -1;
             Vector3 move = Quaternion.Euler(0, yaw, 0) * new Vector3(pad.x, 0, pad.y);
             if (wire == null)
-                Orbit.Move(Me, move.x, move.z, yaw, Time.deltaTime);
+                game.Move(Me, move.x, move.z, yaw, Time.deltaTime);
             else if ((sendIn -= Time.deltaTime) <= 0)
             {
                 sendIn = .047f;
                 wire.Input(move.x, move.z, yaw);
             }
 
-            if (Input.GetKeyDown(KeyCode.E) && Orbit.Near(Me.x, Me.z) >= 0)
-                atTable = !atTable;
+            bool run=!atTable && watch<0 && (sprintButton || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+            if(run!=fast){fast=run;Act(run?93:94);}
+            if(!atTable && watch<0 && Input.GetKeyDown(KeyCode.Space))Act(91);
+            if(Input.GetKeyDown(KeyCode.E) && watch<0)
+            {
+                if(game.AtCar(Me))Act(Me.seated?85:80);
+                else if(Inside && game.Available(Orbit.Near(Me.x,Me.z)))atTable=!atTable;
+            }
             var focus = watch < 0 ? Me : game.team[watch];
             float blend = 1 - Mathf.Exp(-19 * Time.deltaTime);
-            int near = Orbit.Near(focus.x, focus.z);
+            int near = Inside?Orbit.Near(focus.x, focus.z):-1;
+            if(!game.Available(near))near=-1;
             if (atTable && near < 0)
                 atTable = false;
             bool close = (atTable || watch >= 0) && near >= 0;
-            Vector3 destination = new Vector3(focus.x, 1.65f, focus.z);
+            Vector3 destination = District+new Vector3(focus.x, 1.65f+focus.height, focus.z);
             Quaternion rot = Quaternion.Euler(pitch, watch < 0 ? yaw : focus.yaw, 0);
-            float fov = 74;
+            float fov = focus.sprinting && pad.magnitude>.2f?80:74;
             if (close)
             {
                 var target = Centre(near);
@@ -529,6 +545,12 @@ namespace Luna
                     destination=target+new Vector3(0,2.96f,-3.1f);
                     fov=50;
                 }
+                else if(kind>=7)
+                {
+                    target.y+=.08f;
+                    destination=target+new Vector3(0,2.35f,-2.03f);
+                    fov=50;
+                }
                 else if (kind == 4)
                 {
                     target.y=1.36f;
@@ -555,13 +577,13 @@ namespace Luna
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, rot, close ? glide : blend);
             SetControls(near, close && watch < 0);
             UpdatePads(near,close && watch<0);
-            AnimateHands(close,move.magnitude);
-            UpdateCrowd(close,near);
+            AnimateHands(close,move.magnitude*(fast?1.45f:1));
+            if(Inside)UpdateCrowd(close,near);
             for (int i = 0; i < 6; i++)
             {
                 var g = game.team[i];
                 var a = actors[i];
-                bool visible = g != null && i != seat && i != watch && (!close || Orbit.Dist(g.x, g.z, near) > 3.3f);
+                bool visible = g != null && !g.seated && i != seat && i != watch && (!close || Orbit.Dist(g.x, g.z, near) > 3.3f);
                 if (a.gameObject.activeSelf != visible)
                     a.gameObject.SetActive(visible);
                 if (g == null)
@@ -578,13 +600,14 @@ namespace Luna
 
                 if (!visible)
                     continue;
-                Vector3 target = new Vector3(g.x, 0, g.z);
+                Vector3 target = District+new Vector3(g.x,g.height,g.z);
+                if((target-a.position).sqrMagnitude>64)a.position=target;
                 float speed = Mathf.Clamp01((target - a.position).magnitude * 6);
                 walk[i] += Time.deltaTime * speed * 11;
                 float step = Mathf.Sin(walk[i]) * speed;
                 bool emote = g.gesture > 0;
                 float beat = Mathf.Sin(Time.time * 12);
-                target.y = Mathf.Abs(step) * .06f + (emote && g.pose == 1 ? Mathf.Abs(beat) * .43f : 0);
+                target.y += Mathf.Abs(step) * .06f;
                 a.position = Vector3.Lerp(a.position, target, blend);
                 a.rotation = Quaternion.Slerp(a.rotation, Quaternion.Euler(0, g.yaw + (emote && g.pose == 2 ? g.gesture * 360 : 0), 0), blend);
                 arms[i].localRotation = Quaternion.Euler(step * 28, 0, emote ? 140 + beat * 35 : 8);

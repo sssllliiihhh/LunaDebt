@@ -7,7 +7,7 @@ namespace Luna
 {
     public partial class Club
     {
-        Transform roof,warden,lever;
+        Transform roof,warden,lever,otherArm;
         readonly Transform[] doors=new Transform[2];
         float finaleTime;
         int lastBeat;
@@ -87,6 +87,8 @@ namespace Luna
             h.Box(P(0,-1.18f,0),.47f,.19f,.55f,Gold);
             h.Box(P(0,-1.53f,0),.48f,.53f,.45f,0xffd699);
             lever=MeshObject("Verdict",h,warden);
+            otherArm=Instantiate(lever,warden);
+            otherArm.localPosition=new Vector3(-.99f,1.86f,0);
             lever.localPosition=new Vector3(.99f,1.86f,0);
         }
         const int BrassColor=0xc98a37;
@@ -106,6 +108,7 @@ namespace Luna
             float fall=4.9f*drop*drop;
             float slam=Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.56f,6.97f,t));
             warden.localPosition=new Vector3(0,.13f+.04f*Mathf.Sin(t*3),5.03f);
+            otherArm.localRotation=Quaternion.Euler(23+12*lift+18*slam,0,-22-13*lift);
             lever.localRotation=Quaternion.Euler(124*lift-102*slam,0,15);
             for(int i=0;i<2;i++)
                 doors[i].localRotation=Quaternion.Euler(0,0,(i*2-1)*94*Mathf.SmoothStep(0,1,drop*2.4f));

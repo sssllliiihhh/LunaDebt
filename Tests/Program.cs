@@ -23,6 +23,31 @@ class Check
         }
     }
 
+    static void Enter(Orbit room,int floor=1)
+    {
+        Is(room.route==Orbit.Stop.Home);
+        var g=room.team[0];
+        g.x=0;g.z=4;
+        room.Action(0,80,0);if(room.boarding>0)room.Tick(5.1f);
+        Is(room.route==Orbit.Stop.Outbound);
+        room.Tick(5);
+        Is(room.route==Orbit.Stop.Entrance);
+        g.z=5;room.Action(0,69+floor,0);room.Tick(2.3f);
+        Is(room.route==Orbit.Stop.Casino && room.level==floor);
+    }
+    static void Return(Orbit room)
+    {
+        if(room.route==Orbit.Stop.Casino)
+        {
+            room.team[0].x=0;room.team[0].z=-19;room.Action(0,84,0);
+        }
+        Is(room.route==Orbit.Stop.Descent);
+        room.Tick(2.3f);
+        Is(room.route==Orbit.Stop.Pickup && room.level==1);
+        room.team[0].z=-5;room.Action(0,80,0);if(room.boarding>0)room.Tick(5.1f);
+        Is(room.route==Orbit.Stop.Return && room.phase==1);
+        room.Tick(5);
+    }
     static void SharedRound()
     {
         var room = new Orbit(33);
@@ -32,9 +57,20 @@ class Check
         room.task = 2;
         room.Action(0, 80, 0);
         Is(room.quota == 1200 && room.bank == 1000);
-        room.team[0].z = 14;
+        room.team[0].x=-3;room.team[0].z=-2;
         room.Action(0, 82, 0);
         Is(room.tickets == 1 && room.shields == 1);
+        var leader=room.team[0];
+        leader.x=0;leader.z=4;
+        room.Action(0,80,0);
+        Is(Orbit.Read(room.Pack()).team[0].seated && room.boarding>0);
+        room.Action(0,85,0);Is(!leader.seated && room.boarding==0);
+        Enter(room);
+        leader.x=-3;leader.z=-2;room.tickets=3;
+        room.Action(0,83,0);Is(room.seconds==300 && room.tickets==3);
+        room.tickets=1;
+        leader.x=Orbit.X[20];leader.z=Orbit.Z[20]-2;
+        room.Action(0,0,50);Is(room.tables[20].owner==-1 && room.bank==1000);
         foreach (Guest guest in room.team)
         {
             if (guest == null) continue;
@@ -63,7 +99,7 @@ class Check
         room.Tick(10);
         Is(!room.tables[1].Busy);
         Is(new System.Collections.Generic.HashSet<int>(Props.Wheel).Count == 37);
-        Console.WriteLine("PASS table lock, delayed payout, contract, office and disconnect");
+        Console.WriteLine("PASS table lock, delayed payout, contract, home shop and disconnect");
     }
 
     static void Tower()
@@ -72,19 +108,16 @@ class Check
         game.Add();game.Add();
         for(int day=1;day<=18;day++)
         {
-            game.Start(0);
-            Is(game.round==day && game.level==1+(day-1)/3);
+            if(day==1)game.Start(0);
+            Is(game.round==day && game.level==1);
+            Is(game.MinBet(0)==day+4 && game.MaxBet(0)==450+50*day);
+            Enter(game,game.Unlocked);
             var g=game.team[0];
-            g.z=-19;
-            game.Action(0,75,0);
-            Is(game.level==game.Unlocked);
+            Is(game.level==1+(day-1)/3 && game.Available(18+game.level) && !game.Available(19+game.level));
             if(day==4)
             {
-                game.Action(0,70,0);
-                Is(game.level==1);
-                g.z=-19;
-                game.Action(0,71,0);
-                Is(game.level==2);
+                g.z=-19;game.Action(0,70,0);game.Tick(2.3f);Is(game.level==1);
+                g.z=-19;game.Action(0,71,0);game.Tick(2.3f);Is(game.level==2);
             }
             g.x=0;g.z=-6;
             int bank=game.bank;
@@ -106,9 +139,9 @@ class Check
             }
             Is(saw && game.bank==bank+sum);
             game.Tick(.5f);
-            g.x=14;g.z=15;game.bank=game.quota;
-            game.Action(0,80,0);
-            Is(game.phase==2 && game.Balance==game.quota);
+            int carried=game.bank=game.quota;
+            Return(game);
+            Is(game.phase==(day==18?2:1) && game.bank==carried);
         }
         game.Start(0);
         Is(game.round==1 && game.level==1);
@@ -148,18 +181,21 @@ class Check
         Is(Orbit.Score("A87",2)==19 && Orbit.Score("A87",3)==16 && Orbit.Score("KQ2",3)==22);
         var days=new Orbit(87);
         days.Add(); days.Start(0,true);
+        days.Action(0,93,0);days.Move(days.team[0],0,1,0,.1f);
+        Is(days.team[0].z> -4.2f);
+        days.Action(0,91,0);days.Tick(.32f);Is(Orbit.Read(days.Pack()).team[0].height>1);
+        days.Action(0,91,0);days.Tick(.45f);Is(days.team[0].height==0);
+        Enter(days);
         days.bank=4410;
         days.seconds=.1f;
         days.Tick(.2f);
-        Is(days.phase==2);
-        days.Start(0,true);
+        Return(days);
         Is(days.bank==4410 && days.quota==4710);
-        days.bank=36900;days.team[0].z=-19;days.Action(0,80,0);
-        days.Start(0,true);
+        Enter(days);days.bank=36900;Return(days);
         Is(days.bank==36900 && days.quota==43050);
         days.bank=0;days.Tick(.2f);
         Is(days.phase==1);
-        days.team[0].z=-19;days.Action(0,84,0);
+        Enter(days);Return(days);
         days.Tick(3);
         Is(Orbit.Read(days.Pack()).ending==3 && days.phase==4);
         days.Tick(7.1f);Is(days.phase==3);
@@ -177,11 +213,13 @@ class Check
         o.Add();
         o.Start(0);
         Is(Orbit.Score("AA9") == 21 && Orbit.Score("KQA") == 21 && !Orbit.Red(0));
+        Enter(o);
         var g = o.team[0];
         o.Action(0, 0, 100);
         Is(o.bank == 1000);
         for (int t = 0; t < Orbit.X.Length; t++)
         {
+            if(t>=20){o.level=t-18;o.round=1+3*(o.level-1);}
             g.x = Orbit.X[t];
             g.z = Orbit.Z[t] - 2;
             Is(!Floor.Blocked(g.x,g.z) && Orbit.Near(g.x,g.z)==t);
@@ -195,16 +233,27 @@ class Check
             for (int i = 0; i < 1000; i++)
             {
                 o.shift = o.seconds = 300;
-                o.bank = 600;
+                int funds=o.bank=50000;
+                int wager=Math.Max(20,o.MinBet(t));
                 g.wait = o.charge = 0;
                 int before = g.serial;
-                o.Action(0, t == 3 ? i % 3 : 0, 20);
+                int choice=t>=20?i%(t==22?3:2):t==3?i%3:0;
+                o.Action(0,choice,wager);
                 if (t != 4)
                 {
                     var play = o.tables[t];
-                    Is(play.Moving && o.bank == 600 - 20);
+                    Is(play.Moving && o.bank == funds-wager);
                     var copy = Orbit.Read(o.Pack()).tables[t];
                     Is(copy.a == play.a && copy.b == play.b && copy.c == play.c && copy.cards == play.cards && copy.turn == play.turn);
+                    if(t>=20)
+                    {
+                        int a=copy.a,b=copy.b,c=copy.c;
+                        bool push=(t==20 && a==6)||(t==24 && a==b);
+                        bool hit=t==20?(choice==0?a<6:a>6):
+                            t==24?(choice==0?a>b:b>a):
+                            t==23?!(a==b && b==c) && (choice==0?a+b+c<=10:a+b+c>=11):a==choice;
+                        Is(copy.gross==(push?wager:hit?wager*(t==22?3:2):0));
+                    }
                     if(Orbit.Kind(t)==2)
                     {
                         int gross=0;
@@ -229,11 +278,12 @@ class Check
                 }
 
                 o.Tick(.5f);
-                Is(g.serial == before + 1 && o.bank == 600 + g.delta && g.stake == 0);
+                Is(g.serial == before + 1 && o.bank == funds + g.delta && g.stake == 0);
                 Is(Orbit.Read(o.Pack()).team[0].result == g.result);
             }
         }
 
+        o.level=o.round=1;
         int original = o.bank;
         o.Action(0, 81, 0);
         Is(o.bank == original);
@@ -244,15 +294,14 @@ class Check
         Is(o.bank == original + 35 && Orbit.Read(o.Pack()).beacon == -1);
         o.bank=0;
         o.Tick(500);
+        Return(o);
         Is(o.phase==4);
         o.Tick(Orbit.EndingDuration);
         Is(o.phase==3);
         o.Start(0);
         o.bank = 1250;
-        o.team[1].x = 14;
-        o.team[1].z = 15;
-        o.Action(1, 80, 0);
-        Is(o.phase == 2);
-        Console.WriteLine("PASS 20000 rounds, snapshots, deadline and debt");
+        Enter(o);Return(o);
+        Is(o.phase==1 && o.round==2 && o.route==Orbit.Stop.Home);
+        Console.WriteLine("PASS 25000 rounds, snapshots, deadline and return");
     }
 }

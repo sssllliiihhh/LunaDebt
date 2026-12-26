@@ -138,6 +138,7 @@ namespace Luna
                 if(t==4) continue;
                 active=t;
                 int kind=Orbit.Kind(t);
+                if(kind>=7 && !SetSpecial(t))continue;
                 Play p = game.tables[t];
                 bool changed = p.turn != lastTurn[t];
                 if (changed)
@@ -165,6 +166,9 @@ namespace Luna
 
                 switch (kind)
                 {
+                    default:
+                        PlaySpecial(t,p,elapsed);
+                        break;
                     case 5:
                         SpinPrize(p,elapsed,old,changed);
                         break;

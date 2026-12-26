@@ -114,6 +114,17 @@ static class Network
                 }
                 throw new Exception("Path blocked at "+o.team[id].x+", "+o.team[id].z);
             }
+            void WaitFor(Orbit.Stop stop)
+            {
+                for(int frame=0;frame<300;frame++){o=Next();if(o.route==stop)return;}
+                throw new Exception("Travel failed "+o.route);
+            }
+            Walk(0,0,4);
+            clients[0].Send(3,new byte[]{80,0});
+            WaitFor(Orbit.Stop.Outbound);WaitFor(Orbit.Stop.Entrance);
+            Walk(0,0,5);
+            clients[0].Send(3,new byte[]{70,0});
+            WaitFor(Orbit.Stop.Casino);
             Walk(0,0,-6.3f);
             var chips=new int[Orbit.Fields];
             chips[0]=217; chips[45]=120;
@@ -125,16 +136,11 @@ static class Network
             for(int i=0;i<80 && o.tables[0].Moving;i++) o=Next();
             if(o.team[0].table!=0 || o.bank!=1000+o.team[0].delta)throw new Exception("remote bet");
             int paid=o.bank;
-            Walk(4,0,-8);
-            Walk(4,2.35f,-7);
-            Walk(4,2.35f,7);
-            Walk(4,4,11);
-            Walk(4,4,15);
-            Walk(4,14,15);
-            clients[4].Send(3,new byte[]{80,0});
-            for(int i=0;i<5;i++)o=Next();
-            if(o.bank!=paid || o.quota!=1200 || o.phase!=(paid>=1200?2:1))throw new Exception("shared payment");
-            Console.WriteLine("PASS remote roulette and walk to cashier");
+            Walk(0,0,-19);
+            clients[0].Send(3,new byte[]{84,0});
+            WaitFor(Orbit.Stop.Pickup);
+            if(o.bank!=paid || o.quota!=1200)throw new Exception("shared balance");
+            Console.WriteLine("PASS home, drive, elevator, remote roulette and descent");
             clients[0].Dispose();
             for (int i = 0; i < 12 && o.Leader == 0; i++)
                 o = Orbit.Read(Get(clients[3], 6));

@@ -96,7 +96,7 @@ namespace Luna
             else
             {
                 int next=(fresh?0:stake)*10+digits[i][0]-'0';
-                if(next<=99999)stake=next;
+                if(next<=999999)stake=next;
             }
             fresh=i>=12;
             pressed=i;

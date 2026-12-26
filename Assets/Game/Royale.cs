@@ -66,19 +66,6 @@ namespace Luna
                     for(int side=-1;side<=1;side+=2)
                         Box(sign+P(side*1.86f,1.79f,0),.032f,2.75f,.032f,Gold);
                 }
-            // Brass vault door, dial and locking bars
-            V vault=P(14,2.53f,20.42f);
-            Box(vault,5,5,.42f,Ink);
-            for(int j=0;j<5;j++)Halo(vault-P(0,0,.24f+j*.02f),2.26f-j*.18f,.175f,j%2==0?Brass:Dark);
-            Halo(vault-P(0,0,.35f),.83f,.075f,Gold);
-            for(int j=0;j<12;j++)
-            {
-                var d=Dir(Tau*j/12);
-                Box(vault+P(d.X*1.99f,d.Z*1.99f,-.36f),.14f,.14f,.14f,Light);
-            }
-            Box(vault-P(0,0,.38f),2,.1f,.11f,Brass);
-            Box(vault-P(0,0,.39f),.1f,2,.11f,Brass);
-            // Skyline behind the director
             Box(P(0,3.3f,20.6f),11,4.8f,.14f,0x352045);
             for(int i=-15;i<=15;i++)
             {
@@ -86,8 +73,6 @@ namespace Luna
                 Box(P(i*.34f,1+n*.157f,20.45f),.32f,n*.314f,.14f,Ink);
                 for(int j=0;j<n;j++) if((i+j)%3!=0) Box(P(i*.34f,1.1f+j*.31f,20.35f),.14f,.086f,.02f,Gold);
             }
-            Box(P(0,1.4f,17.85f),1.53f,2.4f,.36f,Wine);
-            Box(P(0,.64f,17.3f),1.5f,.35f,1,Dark);
             for(int i=0;i<Orbit.X.Length;i++)Station(i);
         }
 

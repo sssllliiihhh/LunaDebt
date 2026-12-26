@@ -106,6 +106,13 @@ namespace Luna
                     string[] names={"< 7","7","> 7","ДУБЛЬ"};
                     for(int i=0;i<4;i++)Add(i==1?2:i==2?1:i,names[i],(i-1.5f)*.434f,.056f,-.736f,.43f,.28f,i==1?Green:0x822744,i==3?.102f:.15f);
                 }
+                if(kind>=7)
+                {
+                    string[][] labels={new[]{"НИЖЕ 8","ВЫШЕ 8"},new[]{"ОРЁЛ","РЕШКА"},new[]{"№ 1","№ 2","№ 3"},new[]{"4 – 10","11 – 17"},new[]{"ЛЕВАЯ","ПРАВАЯ"}};
+                    var names=labels[kind-7];
+                    for(int k=0;k<names.Length;k++)
+                        Add(k,names[k],(k-(names.Length-1)*.5f)*.72f,.052f,-.77f,.70f,.34f,k==0?0xa72246:k==1?0x3157ac:Green,.117f);
+                }
                 if(kind==5)Add(0,"ПУСК",0,.91f,-.185f,.54f,.32f,Green,.147f,0);
                 if(kind==6)
                 {

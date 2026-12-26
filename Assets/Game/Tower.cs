@@ -6,29 +6,91 @@ namespace Luna
     public sealed partial class Orbit
     {
         public static readonly string[] Titles={"Бархат","Янтарь","Изумруд","Сапфир","Аметист","Корона"};
-        public static readonly string[] Perks={"Базовые игры","Дубль в костях ×6","Удвоение в блэкджеке","Двойной лимит рулетки","Три символа ×20","Общий джекпот слотов"};
+        public static readonly string[] Perks={"Основной зал","Старше или младше","Орёл и решка","Напёрстки","Три кости","Дуэль карт"};
         static readonly int[] scales={1,2,5,10,25,50};
         public int level=1, jackpot;
         public int Unlocked => Math.Min(6,1+(round-1)/3);
         public int Scale => scales[level-1];
-        public int MinBet(int table) => 5*Scale*Multiplier(table);
-        public int MaxBet(int table) => 500*Scale*Multiplier(table)*(level>=4 && Kind(table)==0?2:1);
+        public int MinBet(int table) => (round+4)*Scale*Multiplier(table);
+        public int MaxBet(int table) => (500+50*(round-1))*Scale*Multiplier(table)*(level>=4 && Kind(table)==0?2:1);
+        public bool Available(int table) => table>=0 && table<tables.Length && table<19+level;
         public static bool AtElevator(Guest g) => Math.Abs(g.x)<2.8f && g.z<-17.75f;
         public bool InPlay => Array.Exists(tables,p=>p.Busy);
-
-        void Ride(int id,int destination)
+        public enum Stop { Home, Outbound, Entrance, Lift, Casino, Descent, Pickup, Return }
+        public Stop route;
+        public float trip,boarding;
+        public int destination;
+        public const float DriveTime=4.5f,LiftTime=2.2f;
+        public bool Transit => route==Stop.Outbound || route==Stop.Lift || route==Stop.Descent || route==Stop.Return;
+        public bool AtCar(Guest g) => Math.Abs(g.x)<4.4f && (route==Stop.Home?g.z>3:route==Stop.Pickup && g.z< -4);
+        public bool AtShop(Guest g) => route==Stop.Home && g.x< -1.55f && Math.Abs(g.z+2)<1.95f;
+        public bool AtLift(Guest g) => route==Stop.Casino?AtElevator(g):route==Stop.Entrance && Math.Abs(g.x)<2.7f && g.z>4;
+        public int Boarded
         {
-            if(id!=Leader || destination>Unlocked || destination==level || !AtElevator(team[id]) || InPlay)return;
-            level=destination;
-            for(int i=0;i<team.Length;i++)
+            get {int n=0;foreach(var g in team)if(g!=null && g.seated)n++;return n;}
+        }
+
+        void Spawn(int id)
+        {
+            var g=team[id];
+            g.x=(id%3-1)*1.3f;
+            g.z=(route==Stop.Home?-5:route==Stop.Entrance?-3:route==Stop.Pickup?3:-16)-id/3*1.35f;
+            g.yaw=route==Stop.Pickup?180:0;
+            g.height=g.velocity=0;g.sprinting=g.seated=false;g.table=-1;
+        }
+        void Stage(Stop next)
+        {
+            trip=boarding=0;
+            route=next;
+            for(int i=0;i<6;i++)if(team[i]!=null)Spawn(i);
+        }
+        void Ride(int id,int floor)
+        {
+            if((route==Stop.Casino && floor==level) || id!=Leader || floor<1 || floor>Unlocked || !AtLift(team[id]) || InPlay)return;
+            destination=floor;
+            Stage(Stop.Lift);
+        }
+        void BoardCar(int id)
+        {
+            var g=team[id];
+            if(!AtCar(g))return;
+            g.seated=true;
+            if(id==Leader && boarding==0)boarding=5;
+            if(Boarded==Count)Stage(route==Stop.Home?Stop.Outbound:Stop.Return);
+        }
+        void Journey(float dt)
+        {
+            if((route==Stop.Home || route==Stop.Pickup) && ((boarding>0 && (boarding-=dt)<=0) || (Count>0 && Boarded==Count)))
             {
-                var g=team[i];
-                if(g==null)continue;
-                var spawn=new Guest(i);
-                g.x=spawn.x; g.z=spawn.z; g.yaw=0; g.table=-1;
+                Stage(route==Stop.Home?Stop.Outbound:Stop.Return);
+                return;
             }
-            for(int i=0;i<tables.Length;i++) tables[i]=new Play();
-            ResetCrowd();
+            if(!Transit)return;
+            trip+=dt;
+            if(route==Stop.Lift && trip>=LiftTime)
+            {
+                level=destination;
+                for(int i=0;i<tables.Length;i++)tables[i]=new Play();
+                ResetCrowd();
+                Stage(Stop.Casino);
+            }
+            else if(route==Stop.Descent && trip>=LiftTime){level=1; Stage(Stop.Pickup);}
+            else if(route==Stop.Outbound && trip>=DriveTime)Stage(Stop.Entrance);
+            else if(route==Stop.Return && trip>=DriveTime)
+            {
+                CloseDay();
+                if(phase==2 && round<18)Start(Leader,single);
+            }
+        }
+        bool Solid(float x,float z)
+        {
+            if(route==Stop.Casino)return Floor.Blocked(x,z);
+            if(Math.Abs(x)>5.45f || Math.Abs(z)>7.35f)return true;
+            if(route==Stop.Home)
+                return (Math.Abs(z-1)<.56f && Math.Abs(x)>1.52f) ||
+                    (x< -3.34f && Math.Abs(z+2)<1.72f) || (x>3.5f && z< -2.2f) ||
+                    (Math.Abs(x)<4.5f && z>4.68f);
+            return (Math.Abs(x)<4.5f && z< -5.7f) || z>5.95f;
         }
 
         public sealed class Visitor
@@ -165,7 +227,7 @@ namespace Luna
         }
         void WriteFloor(BinaryWriter w)
         {
-            w.Write(level); w.Write(jackpot);
+            w.Write(level); w.Write(jackpot);w.Write((byte)route);w.Write(trip);w.Write(boarding);w.Write(destination);
             foreach(var v in crowd)
             {
                 w.Write(v!=null);
@@ -175,7 +237,7 @@ namespace Luna
         }
         void ReadFloor(BinaryReader r)
         {
-            level=r.ReadInt32();jackpot=r.ReadInt32();
+            level=r.ReadInt32();jackpot=r.ReadInt32();route=(Stop)r.ReadByte();trip=r.ReadSingle();boarding=r.ReadSingle();destination=r.ReadInt32();
             for(int i=0;i<crowd.Length;i++)
                 if(r.ReadBoolean()) crowd[i]=new Visitor{x=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),target=r.ReadInt32(),amazed=r.ReadBoolean()};
         }

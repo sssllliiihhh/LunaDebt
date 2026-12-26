@@ -5,7 +5,8 @@ namespace Luna
 {
     public sealed class Guest
     {
-        public float x, z, yaw, gesture, wait;
+        public float x, z, yaw, gesture, wait, height, velocity;
+        public bool sprinting,seated;
         public int pose, table = -1, delta, serial, stake;
         public string result = "", cards = "", dealer = "";
         public float handTime;
@@ -28,13 +29,13 @@ namespace Luna
 
     public sealed partial class Orbit
     {
-        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-11,-11,-11,-11,14,14,-18,-14,-10,-6,6};
-        public static readonly float[] Z = {-4,-5,-5,-15,-15,4,-1,3,7,-5,-1,3,7,1,6,16,16,16,0,0};
-        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3,5,6};
+        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-11,-11,-11,-11,14,14,-18,-14,-10,-6,6,-6,6,0,13,7};
+        public static readonly float[] Z = {-4,-5,-5,-15,-15,4,-1,3,7,-5,-1,3,7,1,6,16,16,16,0,0,9,9,15,15,16};
+        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3,5,6,7,8,9,10,11};
         public static int Kind(int id) => id < 0 ? -1 : kinds[id];
         public static int Multiplier(int id) => id >= 15 && id<=17 ? 3 : 1;
         public static readonly float[] Radius = Array.ConvertAll(kinds,k => k==4 ? 1f : k==2 || k==3 ? 1.25f : 1.8f);
-        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","ГОНКИ"};
+        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","ГОНКИ","ВЫШЕ 8","МОНЕТА","НАПЁРСТКИ","ТРИ КОСТИ","ДУЭЛЬ"};
         public readonly Play[] tables = new Play[X.Length];
         // One base-six number per column, top symbol in the least significant digit.
         public static int Symbol(int column,int row) => column/(row==0?1:row==1?6:36)%6;
@@ -104,7 +105,10 @@ namespace Luna
         {
             int i = Array.IndexOf(team, null);
             if (i >= 0)
+            {
                 team[i] = new Guest(i);
+                if(phase==1)Spawn(i);
+            }
             return i;
         }
 
@@ -120,6 +124,7 @@ namespace Luna
             foreach (var p in tables)
                 if (p.owner == id)
                     p.owner = 6;
+            if(id==Leader && g!=null && g.seated)boarding=0;
             team[id] = null;
             streak[id]=0;
             foreach(var visitor in crowd) if(visitor.target==id) visitor.target=-1;
@@ -151,12 +156,12 @@ namespace Luna
             beacon = rng.Next(4);
             collector = -1;
             bonus = 0;
-            level=Unlocked;
+            level=1;destination=1;
             ResetCrowd();
             Array.Clear(streak,0,6);
             opening=bank=round==1?1000:carry;
             quota=round==1?1200:NextQuota(bank,round);
-            jackpot=500*Scale;
+            jackpot=500*scales[Unlocked-1];
             seconds = 300;
             charge = flux = cell = 0;
             shift = 30;
@@ -164,6 +169,7 @@ namespace Luna
             for (int i = 0; i < 6; i++)
                 if (team[i] != null)
                     team[i] = new Guest(i);
+            Stage(Stop.Home);
         }
 
         public static float Dist(float x, float z, int t)
@@ -186,17 +192,18 @@ namespace Luna
             return best;
         }
 
-        public static void Move(Guest g, float dx, float dz, float yaw, float dt)
+        public void Move(Guest g, float dx, float dz, float yaw, float dt)
         {
+            if(phase!=1 || Transit || g.seated || (route==Stop.Casino && seconds<=0))return;
             if (float.IsNaN(dx + dz + yaw) || Math.Abs(dx) > 1 || Math.Abs(dz) > 1 || Math.Abs(yaw) > 100000)
                 return;
-            float s = 4.7f * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
+            float s = (g.sprinting?8.25f:4.7f) * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
             int steps=Math.Max(1,(int)Math.Ceiling(s/.12f));
             for(int i=0;i<steps;i++)
             {
                 float x=g.x+dx*s/steps,z=g.z+dz*s/steps;
-                if(!Floor.Blocked(x,g.z))g.x=x;
-                if(!Floor.Blocked(g.x,z))g.z=z;
+                if(!Solid(x,g.z))g.x=x;
+                if(!Solid(g.x,z))g.z=z;
             }
             g.yaw = yaw % 360;
         }
@@ -211,6 +218,17 @@ namespace Luna
                 return;
             }
             if (phase != 1)return;
+            foreach(var g in team)if(g!=null)
+            {
+                g.gesture-=dt;
+                if(g.height>0 || g.velocity>0)
+                {
+                    g.height+=g.velocity*dt-9*dt*dt;
+                    g.velocity-=18*dt;
+                    if(g.height<=0)g.height=g.velocity=0;
+                }
+            }
+            if(route!=Stop.Casino){Journey(dt);return;}
             TickCrowd(dt);
             bonus -= dt;
             seconds -= dt;
@@ -257,7 +275,7 @@ namespace Luna
                 if (g != null)
                 {
                     g.wait -= dt;
-                    g.gesture -= dt;
+
                     if (g.stake > 0 && ((g.handTime -= dt) <= 0 || seconds <= 0))
                     {
                         tables[g.table].added = 0;
@@ -265,7 +283,7 @@ namespace Luna
                     }
                 }
 
-            if(seconds<=0 && !InPlay)CloseDay();
+            if(seconds<=0 && !InPlay)Stage(Stop.Descent);
         }
 
         public static bool Red(int n) => n > 0 && Array.IndexOf(new[] { 1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36 }, n) >= 0;
@@ -338,61 +356,50 @@ namespace Luna
             Pay(g, pay, g.cards + "  /  " + g.dealer);
         }
 
-        public static bool AtCashier(Guest g) => Math.Abs(g.x-14)<4.5f && Math.Abs(g.z-17)<3.5f;
-        public static bool AtBoss(Guest g) => Math.Abs(g.x)<3 && Math.Abs(g.z-16)<3.5f;
-        public void Action(int id, int choice, int bet, int[] chips=null)
+        public void Action(int id,int choice,int bet,int[] chips=null)
         {
-            var g = team[id];
-            if (phase != 1 || seconds<=0 || g == null)
-                return;
-            if (choice >= 90 && choice <= 92)
+            var g=team[id];
+            if(phase!=1 || g==null || Transit)return;
+            if(choice==85 && g.seated)
             {
-                g.pose = choice - 90;
-                g.gesture = 2;
+                g.seated=false;
+                if(id==Leader)boarding=0;
                 return;
             }
-
-            if(choice>=70 && choice<=75)
+            if(g.seated)return;
+            if(choice==91)
             {
-                Ride(id,choice-69);
+                if(g.height==0 && g.velocity==0)g.velocity=6.4f;
                 return;
             }
-
-            if (choice == 81)
+            if(choice==93 || choice==94){g.sprinting=choice==93;return;}
+            if(choice==90 || choice==92){g.pose=choice-90;g.gesture=2;return;}
+            if(choice==80){BoardCar(id);return;}
+            if(choice==82 || choice==83)
             {
-                if (beacon < 0)
-                    return;
-                float x = g.x - (beacon % 2 == 0 ? -6 : 6), z = g.z - (beacon < 2 ? -7 : 7);
-                if (x * x + z * z > 3.24f)
-                    return;
-                bank += 35*Scale;
-                collector = id;
-                beacon = -1;
-                bonus = 3;
+                if(!AtShop(g) || tickets<2)return;
+                tickets-=2;
+                if(choice==82)shields++;else seconds+=18;
                 return;
             }
-
-            if (choice == 82 || choice == 83)
+            if(seconds<=0)return;
+            if(choice>=70 && choice<=75){Ride(id,choice-69);return;}
+            if(route!=Stop.Casino)return;
+            if(choice==84)
             {
-                if (!AtBoss(g) || tickets < 2)
-                    return;
-                tickets -= 2;
-                if (choice == 82)
-                    shields++;
-                else
-                    seconds += 18;
+                if(id==Leader && AtElevator(g) && !InPlay)Stage(Stop.Descent);
                 return;
             }
-
-            if(choice==80 || choice==84)
+            if(choice==81)
             {
-                if(InPlay || (!AtCashier(g) && !AtElevator(g)))return;
-                if(bank>=quota || (choice==84 && id==Leader))CloseDay();
+                if(beacon<0)return;
+                float x=g.x-(beacon%2==0?-6:6),z=g.z-(beacon<2?-7:7);
+                if(x*x+z*z>3.24f)return;
+                bank+=35*Scale;collector=id;beacon=-1;bonus=3;
                 return;
             }
-
             int t = Near(g.x, g.z);
-            if (t < 0 || (t == 4 && g.wait > 0))
+            if (!Available(t) || (t == 4 && g.wait > 0))
                 return;
             if (g.stake > 0)
             {
@@ -447,7 +454,7 @@ namespace Luna
                     bet+=amount;
                 }
             }
-            int lastChoice=kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? (level>=2?3:2) : 0;
+            int lastChoice=kind>=7?(kind==9?2:1):kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? (level>=2?3:2) : 0;
             if (bet<MinBet(t) || bet>MaxBet(t) || bet>bank || choice<0 || choice>lastChoice)
                 return;
             if (tables[t].Busy)
@@ -458,13 +465,36 @@ namespace Luna
                 turn = tables[t].turn + 1,
                 bet = bet,
                 gross = -1,
-                duration = kind==5?4.3f:kind==6?5.5f:kind == 0 ? 3.25f : kind == 1 ? 1.24f : kind == 2 ? 2.28f : 1.56f
+                duration = kind>=7?2.25f:kind==5?4.3f:kind==6?5.5f:kind == 0 ? 3.25f : kind == 1 ? 1.24f : kind == 2 ? 2.28f : 1.56f
             };
             tables[t] = play;
             g.table = t;
             bank -= bet;
             g.stake = bet;
-            if (kind == 0)
+            if(kind>=7)
+            {
+                play.added=choice;
+                int result;
+                if(kind==7)
+                {
+                    play.a=rng.Next(13);
+                    result=play.a==6?-1:play.a<6?0:1;
+                }
+                else if(kind==8 || kind==9)result=play.a=rng.Next(kind==8?2:3);
+                else if(kind==10)
+                {
+                    play.a=rng.Next(1,7);play.b=rng.Next(1,7);play.c=rng.Next(1,7);
+                    result=play.a==play.b && play.b==play.c?2:play.a+play.b+play.c<=10?0:1;
+                }
+                else
+                {
+                    play.a=rng.Next(13);play.b=rng.Next(13);
+                    result=play.a==play.b?-1:play.a>play.b?0:1;
+                }
+                play.cards=SpecialResult(kind,play);
+                Pay(g,result<0?bet:result==choice?bet*(kind==9?3:2):0,play.cards);
+            }
+            else if (kind == 0)
             {
                 int n = rng.Next(37);
                 play.a = n;
@@ -528,6 +558,16 @@ namespace Luna
             }
         }
 
+        public const string Ranks="23456789TJQKA";
+        static string SpecialResult(int kind,Play p)
+        {
+            if(kind==7)return p.a==6?"8 • ВОЗВРАТ":"КАРТА  "+Ranks[p.a];
+            if(kind==8)return p.a==0?"ОРЁЛ":"РЕШКА";
+            if(kind==9)return "ШАР ПОД № "+(p.a+1);
+            if(kind==10)return p.a==p.b && p.a==p.c?"ТРИПЛ • ПРОИГРЫШ":"СУММА  "+(p.a+p.b+p.c);
+            return Ranks[p.a]+"   /   "+Ranks[p.b]+(p.a==p.b?" • НИЧЬЯ":"");
+        }
+
         public byte[] Pack()
         {
             using (var m = new MemoryStream())
@@ -587,7 +627,7 @@ namespace Luna
                     w.Write(g.result);
                     w.Write(g.cards);
                     w.Write(g.dealer);
-                    w.Write(g.handTime);
+                    w.Write(g.handTime);w.Write(g.height);w.Write(g.sprinting);w.Write(g.seated);
                 }
 
                 return m.ToArray();
@@ -651,7 +691,7 @@ namespace Luna
                             result = r.ReadString(),
                             cards = r.ReadString(),
                             dealer = r.ReadString(),
-                            handTime = r.ReadSingle()
+                            handTime = r.ReadSingle(),height=r.ReadSingle(),sprinting=r.ReadBoolean(),seated=r.ReadBoolean()
                         };
                 return o;
             }

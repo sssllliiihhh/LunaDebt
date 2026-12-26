@@ -95,12 +95,33 @@ namespace Luna
             seat = game.Add();
             menu = false;
             Begin();
+            yield return SaveFrame("Home");
+            Me.x=-3;Me.z=-2;yaw=-90;
+            yield return SaveFrame("Shop");
+            Act(82);
+            Me.x=0;Me.z=3.65f;yaw=0;
+            yield return SaveFrame("PickupHome");
+            Act(80);yield return SaveFrame("Drive",1.8f);
+            while(game.Transit)yield return null;
+            yield return SaveFrame("Entrance");
+            Me.z=5;
+            yield return SaveFrame("Lift");
+            Act(70);
+            yield return SaveFrame("Elevator",1);
+            while(game.Transit)yield return null;
             yield return SaveFrame("02-Hall");
+            Act(91);
+            yield return SaveFrame("Jump",.3f);
             game.bank=4410;game.seconds=0;
-            yield return SaveFrame("Quota");
-            Begin();
+            yield return SaveFrame("Descent");
+            while(game.Transit)yield return null;
+            yield return SaveFrame("Pickup");
+            Me.z=-5;Act(80);
+            yield return SaveFrame("Quota",3);
+            while(game.Transit)yield return null;
             yield return SaveFrame("Carry");
-            game.bank=0;Me.z=-19;Act(84);
+            Me.x=0;Me.z=4;Act(80);game.Tick(5);Me.z=5;Act(70);game.Tick(3);
+            game.bank=0;Me.z=-19;Act(84);game.Tick(3);Me.z=-5;Act(80);game.Tick(5);
             yield return SaveFrame("Failed");
             yield return SaveFrame("Verdict",4.45f);
             yield return SaveFrame("Drop",2.76f);
@@ -108,15 +129,25 @@ namespace Luna
             yield return SaveFrame("Restart",5.88f);
             if(game.round!=1 || game.bank!=1000 || game.quota!=1200 || game.phase!=1)
                 Debug.LogError("Campaign restart failed");
-            Me.z=-19;
-            yield return SaveFrame("Lift");
             game.round=15;game.phase=2;Begin();
-            yield return SaveFrame("Crown");
-            Me.z=-19;
+            Me.z=4;Act(80);game.Tick(5);Me.z=5;
             yield return SaveFrame("LiftUnlocked");
-            Act(70);
-            yield return null;
+            Act(75);game.Tick(3);
+            yield return SaveFrame("Crown");
+            game.bank=100000;
+            for(int table=20;table<25;table++)
+            {
+                Me.x=Orbit.X[table];Me.z=Orbit.Z[table]-2.18f;atTable=true;
+                yield return SaveFrame("Special-"+table);
+                stake=game.MinBet(table);
+                PressPad(table,pads[table][0]);
+                if(!game.tables[table].Moving)Debug.LogError("Special failed "+table);
+                while(game.tables[table].Busy)yield return null;
+                yield return SaveFrame("Prize-"+table,.1f);
+            }
+            atTable=false;
             game.round=1;game.phase=3;Begin();
+            Me.z=4;Act(80);game.Tick(5);Me.z=5;Act(70);game.Tick(3);
             yield return null;
             float[] xs={0,-14,11,-14,0,14,-14,14};
             float[] zs={-8,-8,-8,10,10,10,-19,-19};

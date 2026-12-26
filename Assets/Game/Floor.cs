@@ -14,7 +14,7 @@ namespace Luna
                 this.x=x; this.z=z; this.w=w; this.d=d; this.style=style;
             }
         }
-        public static readonly string[] Rooms={"БАР","ВЕСТИБЮЛЬ","КОСТИ","АВТОМАТЫ","РУЛЕТКА","БЛЭКДЖЕК","VIP","ДИРЕКТОР","КАССА"};
+        public static readonly string[] Rooms={"БАР","ВЕСТИБЮЛЬ","КОСТИ","АВТОМАТЫ","РУЛЕТКА","БЛЭКДЖЕК","VIP","ГАЛЕРЕЯ","САЛОН"};
         public static int Room(float x,float z) => (x < -7 ? 0 : x > 7 ? 2 : 1)+(z < -9 ? 0 : z > 9 ? 6 : 3);
         public static readonly List<Block> Blocks=Layout();
         static List<Block> Layout()
@@ -25,13 +25,13 @@ namespace Luna
                 walls.Add(new Block(21*side,0,.4f,42));
                 walls.Add(new Block(0,21*side,42,.4f));
             }
-            walls.Add(new Block(14,17,8,1.3f,1));
-            walls.Add(new Block(0,16,5,1.8f,2));
+
+
             walls.Add(new Block(-14,-12,9,1.25f,3));
             walls.Add(new Block(4.8f,-13,2,5,4));
             walls.Add(new Block(-5,-16,1.6f,5,5));
             walls.Add(new Block(-14,-13.12f,7.65f,.7f,6));
-            walls.Add(new Block(0,17.55f,1.6f,1.1f,6));
+
             return walls;
         }
         public static bool Blocked(float x,float z)
