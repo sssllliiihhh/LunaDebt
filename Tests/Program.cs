@@ -31,7 +31,7 @@ class Check
         room.Start(0);
         room.task = 2;
         room.Action(0, 80, 0);
-        Is(room.debt == 1250 && room.bank == 600);
+        Is(room.quota == 1200 && room.bank == 1000);
         room.team[0].z = 14;
         room.Action(0, 82, 0);
         Is(room.tickets == 1 && room.shields == 1);
@@ -90,7 +90,7 @@ class Check
             int bank=game.bank;
             foreach(int n in new[]{-1,0,game.MinBet(0)-1,game.MaxBet(0)+1,int.MaxValue}) game.Action(0,0,n);
             Is(game.bank==bank);
-            int sum=337*game.Scale;
+            int sum=Math.Min(bank,337*game.Scale);
             game.Action(0,0,sum);
             Is(game.bank==bank-sum && game.tables[0].bet==sum);
             game.tables[0].gross=sum*2;
@@ -105,9 +105,10 @@ class Check
                 }
             }
             Is(saw && game.bank==bank+sum);
-            g.x=14;g.z=15;game.bank=game.debt;
+            game.Tick(.5f);
+            g.x=14;g.z=15;game.bank=game.quota;
             game.Action(0,80,0);
-            Is(game.phase==2);
+            Is(game.phase==2 && game.Balance==game.quota);
         }
         game.Start(0);
         Is(game.round==1 && game.level==1);
@@ -116,6 +117,26 @@ class Check
 
     static void Run()
     {
+        var days=new Orbit(87);
+        days.Add(); days.Start(0,true);
+        days.bank=4410;
+        days.seconds=.1f;
+        days.Tick(.2f);
+        Is(days.phase==2);
+        days.Start(0,true);
+        Is(days.bank==4410 && days.quota==4710);
+        days.bank=36900;days.team[0].z=-19;days.Action(0,80,0);
+        days.Start(0,true);
+        Is(days.bank==36900 && days.quota==43050);
+        days.bank=0;days.Tick(.2f);
+        Is(days.phase==1);
+        days.team[0].z=-19;days.Action(0,84,0);
+        days.Tick(3);
+        Is(Orbit.Read(days.Pack()).ending==3 && days.phase==4);
+        days.Tick(7.1f);Is(days.phase==3);
+        days.Tick(6);
+        Is(days.phase==1 && days.round==1 && days.level==1 && days.bank==1000 && days.quota==1200 && days.tickets==3);
+        Console.WriteLine("PASS carry, increasing quota, voluntary failure, cinematic, game over and restart");
         Tower();
         View.Save();
         Network.Test();
@@ -129,13 +150,13 @@ class Check
         Is(Orbit.Score("AA9") == 21 && Orbit.Score("KQA") == 21 && !Orbit.Red(0));
         var g = o.team[0];
         o.Action(0, 0, 100);
-        Is(o.bank == 600);
+        Is(o.bank == 1000);
         for (int t = 0; t < Orbit.X.Length; t++)
         {
             g.x = Orbit.X[t];
             g.z = Orbit.Z[t] - 2;
             Is(!Floor.Blocked(g.x,g.z) && Orbit.Near(g.x,g.z)==t);
-            if(t>=15)
+            if(Orbit.Multiplier(t)>1)
             {
                 o.progress=0;
                 o.Action(0,0,20);
@@ -186,14 +207,17 @@ class Check
         o.Action(0, 81, 0);
         o.Action(0, 81, 0);
         Is(o.bank == original + 35 && Orbit.Read(o.Pack()).beacon == -1);
+        o.bank=0;
         o.Tick(500);
-        Is(o.phase == 3);
+        Is(o.phase==4);
+        o.Tick(Orbit.EndingDuration);
+        Is(o.phase==3);
         o.Start(0);
         o.bank = 1250;
         o.team[1].x = 14;
         o.team[1].z = 15;
         o.Action(1, 80, 0);
         Is(o.phase == 2);
-        Console.WriteLine("PASS 18000 rounds, snapshots, deadline and debt");
+        Console.WriteLine("PASS 20000 rounds, snapshots, deadline and debt");
     }
 }

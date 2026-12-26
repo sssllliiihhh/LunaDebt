@@ -115,11 +115,15 @@ static class Network
                 throw new Exception("Path blocked at "+o.team[id].x+", "+o.team[id].z);
             }
             Walk(0,0,-6.3f);
-            clients[0].Action(0,337);
+            var chips=new int[Orbit.Fields];
+            chips[0]=217; chips[45]=120;
+            var slip=new byte[chips.Length*4];
+            Buffer.BlockCopy(chips,0,slip,0,slip.Length);
+            clients[0].Send(7,slip);
             for(int i=0;i<15 && o.tables[0].owner<0;i++) o=Next();
-            if(!o.tables[0].Moving || o.bank!=263) throw new Exception("in-flight state");
+            if(!o.tables[0].Moving || o.bank!=663 || o.tables[0].chips[45]!=120) throw new Exception("in-flight state");
             for(int i=0;i<80 && o.tables[0].Moving;i++) o=Next();
-            if(o.team[0].table!=0 || o.bank!=600+o.team[0].delta)throw new Exception("remote bet");
+            if(o.team[0].table!=0 || o.bank!=1000+o.team[0].delta)throw new Exception("remote bet");
             int paid=o.bank;
             Walk(4,0,-8);
             Walk(4,2.35f,-7);
@@ -128,8 +132,8 @@ static class Network
             Walk(4,4,15);
             Walk(4,14,15);
             clients[4].Send(3,new byte[]{80,0});
-            for(int i=0;i<20 && o.bank!=0;i++)o=Next();
-            if(o.bank!=0 || o.debt!=1250-paid)throw new Exception("shared payment");
+            for(int i=0;i<5;i++)o=Next();
+            if(o.bank!=paid || o.quota!=1200 || o.phase!=(paid>=1200?2:1))throw new Exception("shared payment");
             Console.WriteLine("PASS remote roulette and walk to cashier");
             clients[0].Dispose();
             for (int i = 0; i < 12 && o.Leader == 0; i++)

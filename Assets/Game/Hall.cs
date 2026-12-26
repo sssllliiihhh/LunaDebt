@@ -92,6 +92,7 @@ namespace Luna
             Ring(p + U * .04f, r * .68f, 0, .11f, Gold);
             Ring(p + U * .15f, r * .58f, 0, .64f, Dark, 32, Ink);
             Ring(p + U * .21f, r * .59f, 0, .04f, c);
+            if(t>=5)return;
             if (t == 2)
             {
                 Box(p+U*2.38f,1.84f,.09f,.94f,c);

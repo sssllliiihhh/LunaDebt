@@ -96,6 +96,18 @@ namespace Luna
             menu = false;
             Begin();
             yield return SaveFrame("02-Hall");
+            game.bank=4410;game.seconds=0;
+            yield return SaveFrame("Quota");
+            Begin();
+            yield return SaveFrame("Carry");
+            game.bank=0;Me.z=-19;Act(84);
+            yield return SaveFrame("Failed");
+            yield return SaveFrame("Verdict",4.45f);
+            yield return SaveFrame("Drop",2.76f);
+            yield return SaveFrame("GameOver",2.56f);
+            yield return SaveFrame("Restart",5.88f);
+            if(game.round!=1 || game.bank!=1000 || game.quota!=1200 || game.phase!=1)
+                Debug.LogError("Campaign restart failed");
             Me.z=-19;
             yield return SaveFrame("Lift");
             game.round=15;game.phase=2;Begin();
@@ -117,6 +129,16 @@ namespace Luna
             yield return SaveFrame("Sign-Reverse");
             yaw=0;
             pitch=5;
+            for(int id=Fortune;id<=Derby;id++)
+            {
+                Me.x=Orbit.X[id];Me.z=Orbit.Z[id]-2.6f;atTable=true;
+                yield return SaveFrame("Arcade-"+id);
+                if(id==Derby)PressPad(id,pads[id][2]);
+                PressPad(id,pads[id][pads[id].Count-1]);
+                if(!game.tables[id].Moving)Debug.LogError("Arcade failed "+id);
+                yield return SaveFrame("Run-"+id,2.3f);
+                while(game.tables[id].Busy)yield return null;
+            }
             for (int table = 0; table < 5; table++)
             {
                 Me.x = Orbit.X[table];
@@ -131,7 +153,16 @@ namespace Luna
                 }
                 else stake=20;
                 int before = Me.serial;
-                Act(0);
+                if(table==0)
+                {
+                    stake=20;
+                    PressPad(0,pads[0].Find(k=>k.action==12));
+                    PressPad(0,pads[0].Find(k=>k.action==1));
+                    yield return SaveFrame("Bets");
+                    PressPad(0,pads[0].Find(k=>k.action==PlayKey));
+                }
+                else if(table<4)PressPad(table,pads[table].Find(k=>k.action==0));
+                else Act(0);
                 if (table < 4)
                 {
                     var play = game.tables[table];

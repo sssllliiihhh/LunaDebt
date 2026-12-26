@@ -169,6 +169,12 @@ namespace Luna
 
                 switch (kind)
                 {
+                    case 5:
+                        SpinPrize(p,elapsed,old,changed);
+                        break;
+                    case 6:
+                        Race(p,elapsed);
+                        break;
                     case 0:
                         Wheel(p, elapsed, old);
                         break;

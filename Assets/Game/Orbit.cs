@@ -21,25 +21,53 @@ namespace Luna
         public int owner = -1, turn, a, b, c, bet, gross, added;
         public string cards = "", dealer = "";
         public float age, duration;
+        public int[] chips;
         public bool Busy => owner >= 0 && (age < duration + .42f || gross < 0);
         public bool Moving => owner >= 0 && age < duration;
     }
 
     public sealed partial class Orbit
     {
-        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-11,-11,-11,-11,14,14,-18,-14,-10};
-        public static readonly float[] Z = {-4,-5,-5,-15,-15,4,-1,3,7,-5,-1,3,7,1,6,16,16,16};
-        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3};
+        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-11,-11,-11,-11,14,14,-18,-14,-10,-6,6};
+        public static readonly float[] Z = {-4,-5,-5,-15,-15,4,-1,3,7,-5,-1,3,7,1,6,16,16,16,0,0};
+        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3,5,6};
         public static int Kind(int id) => id < 0 ? -1 : kinds[id];
-        public static int Multiplier(int id) => id >= 15 ? 3 : 1;
+        public static int Multiplier(int id) => id >= 15 && id<=17 ? 3 : 1;
         public static readonly float[] Radius = Array.ConvertAll(kinds,k => k==4 ? 1f : k==2 || k==3 ? 1.25f : 1.8f);
-        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР"};
+        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","ГОНКИ"};
         public readonly Play[] tables = new Play[X.Length];
+        public int opening, quota;
+        public int Balance => bank;
+        public const float EndingDuration=10f;
+        public float ending;
+        bool single;
+        public static int NextQuota(int carried,int nextDay)
+        {
+            // The first jump is gentler. Later days require at least a sixth in profit.
+            int increase=nextDay==2?Math.Max(300,carried/15):Math.Max(450,carried/6);
+            return carried+increase;
+        }
+        void CloseDay()
+        {
+            phase=bank>=quota?2:4;
+            ending=0;
+        }
+        public const int Fields=46;
+        public static readonly int[] Prizes={0,2,0,1,0,3,0,1,0,2,0,5,0,1,0,0};
+        public static int ReturnRate(int f,int n)
+        {
+            if(f>=2 && f<=38)return n==f-2?36:0;
+            if(n==0)return 0;
+            if(f<2)return Red(n)==(f==0)?2:0;
+            if(f<=40)return n%2==f-39?2:0;
+            if(f<=42)return (n<=18)==(f==41)?2:0;
+            return (n-1)/12==f-43?3:0;
+        }
         public int tickets = 3, shields, task, progress;
         public readonly Guest[] team = new Guest[6];
         public int beacon = -1, collector = -1;
         public float bonus;
-        public int bank = 600, debt = 1250, phase, flux, cell = 0, round = 1;
+        public int bank = 1000, phase, flux, cell = 0, round = 1;
         public float seconds = 300, shift = 30, charge;
         readonly Random rng;
         public Orbit(int seed = -1)
@@ -89,8 +117,11 @@ namespace Luna
 
         public void Start(int id, bool solo = false)
         {
-            if (id != Leader || phase == 1 || (!solo && Count < 2))
+            if (id<0 || id != Leader || phase == 4 || phase == 1 || (!solo && Count < 2))
                 return;
+            single=solo;
+            ending=0;
+            int carry=Balance;
             if (phase == 2 && round<18)
             {
                 round++;
@@ -103,7 +134,8 @@ namespace Luna
             }
 
             shields = progress = 0;
-            task = rng.Next(4);
+            task = rng.Next(6);
+            if(task>=4)task++;
             for (int i = 0; i < tables.Length; i++)
                 tables[i] = new Play();
             beacon = rng.Next(4);
@@ -112,8 +144,8 @@ namespace Luna
             level=Unlocked;
             ResetCrowd();
             Array.Clear(streak,0,6);
-            bank = 600 * Scale;
-            debt = (1250 + 150 * ((round - 1)%3)) * Scale;
+            opening=bank=round==1?1000:carry;
+            quota=round==1?1200:NextQuota(bank,round);
             jackpot=500*Scale;
             seconds = 300;
             charge = flux = cell = 0;
@@ -161,14 +193,20 @@ namespace Luna
 
         public void Tick(float dt)
         {
-            if (phase != 1)
+            if(phase==4 || phase==3)
+            {
+                ending+=dt;
+                if(ending>=EndingDuration)phase=3;
+                if(ending>=EndingDuration+6 && Leader>=0 && (single || Count>=2))Start(Leader,single);
                 return;
+            }
+            if (phase != 1)return;
             TickCrowd(dt);
             bonus -= dt;
             seconds -= dt;
             shift -= dt;
             charge = Math.Max(0, charge - dt);
-            if (shift <= 0)
+            if (shift <= 0 && seconds>0)
             {
                 shift = 30;
                 beacon = rng.Next(4);
@@ -217,10 +255,7 @@ namespace Luna
                     }
                 }
 
-            if (debt <= 0)
-                phase = 2;
-            else if (seconds <= 0)
-                phase = 3;
+            if(seconds<=0 && !InPlay)CloseDay();
         }
 
         public static bool Red(int n) => n > 0 && Array.IndexOf(new[] { 1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36 }, n) >= 0;
@@ -294,10 +329,10 @@ namespace Luna
 
         public static bool AtCashier(Guest g) => Math.Abs(g.x-14)<4.5f && Math.Abs(g.z-17)<3.5f;
         public static bool AtBoss(Guest g) => Math.Abs(g.x)<3 && Math.Abs(g.z-16)<3.5f;
-        public void Action(int id, int choice, int bet)
+        public void Action(int id, int choice, int bet, int[] chips=null)
         {
             var g = team[id];
-            if (phase != 1 || g == null)
+            if (phase != 1 || seconds<=0 || g == null)
                 return;
             if (choice >= 90 && choice <= 92)
             {
@@ -338,15 +373,10 @@ namespace Luna
                 return;
             }
 
-            if (choice == 80)
+            if(choice==80 || choice==84)
             {
-                if (!AtCashier(g))
-                    return;
-                int n = Math.Min(bank, debt);
-                bank -= n;
-                debt -= n;
-                if (debt == 0)
-                    phase = 2;
+                if(InPlay || (!AtCashier(g) && !AtElevator(g)))return;
+                if(bank>=quota || (choice==84 && id==Leader))CloseDay();
                 return;
             }
 
@@ -396,7 +426,17 @@ namespace Luna
 
             if (Multiplier(t)>1 && progress<3) return;
             int kind=Kind(t);
-            int lastChoice=kind==0 ? (level>=4?40:38) : kind==3 ? (level>=2?3:2) : 0;
+            if(chips!=null)
+            {
+                if(kind!=0 || chips.Length!=Fields)return;
+                bet=0;
+                foreach(int amount in chips)
+                {
+                    if(amount<0 || amount>MaxBet(t)-bet || (amount>0 && amount<MinBet(t)))return;
+                    bet+=amount;
+                }
+            }
+            int lastChoice=kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? (level>=2?3:2) : 0;
             if (bet<MinBet(t) || bet>MaxBet(t) || bet>bank || choice<0 || choice>lastChoice)
                 return;
             if (tables[t].Busy)
@@ -407,7 +447,7 @@ namespace Luna
                 turn = tables[t].turn + 1,
                 bet = bet,
                 gross = -1,
-                duration = kind == 0 ? 3.25f : kind == 1 ? 1.24f : kind == 2 ? 2.28f : 1.56f
+                duration = kind==5?4.3f:kind==6?5.5f:kind == 0 ? 3.25f : kind == 1 ? 1.24f : kind == 2 ? 2.28f : 1.56f
             };
             tables[t] = play;
             g.table = t;
@@ -418,7 +458,24 @@ namespace Luna
                 int n = rng.Next(37);
                 play.a = n;
                 bool red = Red(n);
-                Pay(g, choice>=39 ? (n!=0 && n%2==choice-39 ? 2*bet : 0) : choice >= 2 ? (choice - 2 == n ? bet * 36 : 0) : n != 0 && red == (choice == 0) ? bet * 2 : 0, n + (n == 0 ? " ZERO" : red ? " RED" : " BLACK"));
+                play.chips=chips==null?new int[Fields]:(int[])chips.Clone();
+                if(chips==null)play.chips[choice]=bet;
+                int gross=0;
+                for(int field=0;field<Fields;field++)gross+=play.chips[field]*ReturnRate(field,n);
+                Pay(g,gross,n+(n==0?" ZERO":red?" RED":" BLACK"));
+            }
+            else if(kind==5)
+            {
+                play.a=rng.Next(Prizes.Length);
+                int mult=Prizes[play.a];
+                Pay(g,bet*mult,"×"+mult);
+            }
+            else if(kind==6)
+            {
+                play.a=rng.Next(4);
+                play.b=choice;
+                play.c=rng.Next(1000);
+                Pay(g,play.a==choice?bet*4:0,"ФИНИШ  "+(play.a+1));
             }
             else if (kind == 1)
             {
@@ -462,6 +519,7 @@ namespace Luna
             using (var w = new BinaryWriter(m))
             {
                 WriteFloor(w);
+                w.Write(opening);w.Write(quota);
                 w.Write(tickets);
                 w.Write(shields);
                 w.Write(task);
@@ -470,6 +528,8 @@ namespace Luna
                 {
                     w.Write(p.owner);
                     w.Write(p.turn);
+                    w.Write(p.chips!=null);
+                    if(p.chips!=null)foreach(int chip in p.chips)w.Write(chip);
                     w.Write(p.a);
                     w.Write(p.b);
                     w.Write(p.c);
@@ -486,7 +546,7 @@ namespace Luna
                 w.Write(collector);
                 w.Write(bonus);
                 w.Write(bank);
-                w.Write(debt);
+                w.Write(ending);
                 w.Write(phase);
                 w.Write(flux);
                 w.Write(cell);
@@ -525,6 +585,7 @@ namespace Luna
             {
                 var o = new Orbit();
                 o.ReadFloor(r);
+                o.opening=r.ReadInt32();o.quota=r.ReadInt32();
                 o.tickets=r.ReadInt32();
                 o.shields=r.ReadInt32();
                 o.task=r.ReadInt32();
@@ -533,6 +594,7 @@ namespace Luna
                 {
                     p.owner = r.ReadInt32();
                     p.turn = r.ReadInt32();
+                    if(r.ReadBoolean()){p.chips=new int[Fields];for(int f=0;f<Fields;f++)p.chips[f]=r.ReadInt32();}
                     p.a = r.ReadInt32();
                     p.b = r.ReadInt32();
                     p.c = r.ReadInt32();
@@ -549,7 +611,7 @@ namespace Luna
                 o.collector = r.ReadInt32();
                 o.bonus = r.ReadSingle();
                 o.bank = r.ReadInt32();
-                o.debt = r.ReadInt32();
+                o.ending = r.ReadSingle();
                 o.phase = r.ReadInt32();
                 o.flux = r.ReadInt32();
                 o.cell = r.ReadInt32();

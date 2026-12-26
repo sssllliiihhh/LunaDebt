@@ -79,7 +79,7 @@ namespace Luna
                 Panel(30, 32, 403, 475);
                 Text(55, 48, 347, 27, "G R A N D    R O Y A L E", 14, gold, true);
                 Text(52, 71, 364, 72, "LUNA DEBT", 53, cream, true);
-                Text(56, 141, 340, 27, "Верните долг до закрытия казино", 17, muted, true);
+                Text(56, 141, 340, 27, "Выполните норму до конца дня", 17, muted, true);
                 if (joining)
                 {
                     Text(53, 220, 350, 45, "Подключение…");
@@ -115,19 +115,27 @@ namespace Luna
 
             if (Me == null)
                 return;
+            if(game.phase==4){EndingOverlay(mid);return;}
             if (game.phase != 1)
             {
+                if(game.phase==3)Fill(0,0,width,540,0x050309,1);
                 Panel(mid - 250, 72, 500, 398);
-                Text(mid - 240, 94, 480, 58, game.phase == 0 ? "КОД   " + code : game.phase == 2 ? (game.round==18?"БАШНЯ ПРОЙДЕНА":"ДОЛГ ЗАКРЫТ") : "СМЕНА ОКОНЧЕНА", 34, game.phase == 3 ? pink : teal);
-                Text(mid - 235, 151, 470, 32, game.phase == 0 ? (address==""?"Узнайте IP в настройках Wi-Fi":"IP   "+address+"     •     "+game.Count+" / 6") : "Остаток долга   " + game.debt + "     Банк   " + game.bank, 18);
+                Text(mid - 240, 94, 480, 58, game.phase == 0 ? "КОД   " + code : game.phase == 2 ? (game.round==18?"БАШНЯ ПРОЙДЕНА":"КВОТА ВЫПОЛНЕНА") : "ИГРА ОКОНЧЕНА", 34, game.phase == 3 ? pink : teal);
+                Text(mid - 235, 151, 470, 32, game.phase == 0 ? (address==""?"Узнайте IP в настройках Wi-Fi":"IP   "+address+"     •     "+game.Count+" / 6") : "День "+game.round+"   /   Квота "+game.quota+"   /   Банк "+game.Balance, 18);
                 for (int i = 0; i < 6; i++)
                     if (game.team[i] != null)
                         Text(mid - 210 + i % 3 * 140, 204 + i / 3 * 44, 140, 44, calls[i] + (seat == i ? " •" : ""), 17, colors[i]);
+                if(game.phase!=0)
+                {
+                    Fill(mid-201,185,402,9,tile);
+                    Fill(mid-201,185,402*Mathf.Clamp01((float)game.Balance/Mathf.Max(1,game.quota)),9,game.phase==2?teal:pink);
+                    Text(mid-220,284,440,32,"Итог дня   "+(game.Balance-game.opening).ToString("+0;-0;0")+"    •    Билеты "+game.tickets,17,gold);
+                }
                 if(game.phase==0)
                     Text(mid-235,282,470,32,local!=null?"Передайте друзьям IP и код. Не закрывайте игру.":"Одна сеть Wi-Fi   /   5 минут",14,muted);
                 if (seat == game.Leader && (wire == null || game.Count >= 2))
                 {
-                    if (Btn(mid - 204, 320, 408, game.phase == 2 ? (game.round==18?"НОВАЯ ИГРА":"ДЕНЬ "+(game.round+1)+"   /   "+Orbit.Titles[game.round/3]) : "НАЧАТЬ", teal))
+                    if (Btn(mid - 204, 320, 408, game.phase == 2 ? (game.round==18?"НОВАЯ ИГРА":"ДЕНЬ "+(game.round+1)+"   /   "+Orbit.Titles[game.round/3]) : game.phase==3?"ЗАНОВО   /   "+Mathf.Max(0,Mathf.CeilToInt(Orbit.EndingDuration+6-game.ending))+" с":"НАЧАТЬ", teal))
                         Begin();
                 }
                 else
@@ -143,8 +151,8 @@ namespace Luna
             Panel(14, 12, 330, 66, teal);
             Text(20, 17, 148, 22, "ОБЩИЙ БАНК", 12, muted);
             Text(20, 37, 148, 38, game.bank.ToString(), 25, teal);
-            Text(167, 17, 161, 22, "ДОЛГ", 12, muted);
-            Text(167, 37, 161, 38, game.debt.ToString(), 25, gold);
+            Text(167, 17, 161, 22, "КВОТА", 12, muted);
+            Text(167, 37, 161, 38, game.quota.ToString(), 25, gold);
             Panel(mid - 94, 12, 188, 66, sec < 40 ? pink : gold);
             Text(mid - 92, 14, 184, 37, (sec / 60) + ":" + (sec % 60).ToString("00"), 26, sec < 40 ? pink : cream);
             Text(mid - 94, 51, 188, 22, game.flux==4?"Премия +"+60*game.Scale:events[game.flux], 14, muted);
@@ -178,11 +186,30 @@ namespace Luna
                 int t = Orbit.Near(Me.x, Me.z);
                 if(Btn(width-185,145,171,Floor.Rooms[Floor.Room(Me.x,Me.z)]+"   ◇",tile,39)) mapOpen=!mapOpen;
                 if(mapOpen && !Orbit.AtElevator(Me)) DrawMap(mid);
+                if(t>=0 && t!=4 && !mapOpen && !InReach)
+                {
+                    var aim=FindPad(t,cam.ViewportPointToRay(new Vector3(.5f,.5f,0)));
+                    if(aim!=null)Text(mid-105,284,210,30,"E   /   "+aim.obj.name,16,gold);
+                    var ev=Event.current;
+                    if(ev.type==EventType.MouseDown && ev.button==0 && ev.mousePosition.y>150 &&
+                       ev.mousePosition.y<410 && ev.mousePosition.x>216 && ev.mousePosition.x<width-190)
+                    {
+                        var pos=GUI.matrix.MultiplyPoint3x4(ev.mousePosition);
+                        var hit=FindPad(t,cam.ScreenPointToRay(new Vector3(pos.x,Screen.height-pos.y,0)));
+                        if(hit!=null)
+                        {
+                            atTable=true;
+                            ev.Use();
+                            return;
+                        }
+                    }
+                }
                 if (t < 0 && !InReach && !Orbit.AtCashier(Me))
                     Fill(mid - 232, 475, 464, 38, navy, .9f);
                 if(Orbit.AtElevator(Me))
                 {
                     DrawElevator(mid);
+                    EndDayButton();
                 }
                 else if (Orbit.AtBoss(Me))
                 {
@@ -193,8 +220,7 @@ namespace Luna
                 }
                 else if (Orbit.AtCashier(Me))
                 {
-                    if (Btn(width - 242, 339, 222, "ВНЕСТИ   " + Mathf.Min(game.bank, game.debt), gold, 60))
-                        Act(80);
+                    EndDayButton();
                 }
                 else if (InReach)
                 {
@@ -207,7 +233,7 @@ namespace Luna
                         atTable = true;
                 }
                 else
-                    Text(mid - 250, 476, 500, 35, game.bank >= game.debt ? "Внесите долг в кассе на северо-востоке" : game.progress >= 3 ? "VIP открыт   •   Лимиты ×3" : "Контракт   /   " + Orbit.Names[game.task] + "   " + game.progress + " из 3    +2 билета", 16, gold);
+                    Text(mid - 250, 476, 500, 35, game.bank >= game.quota ? "Квота выполнена   •   Касса или лифт" : game.progress >= 3 ? "VIP открыт   •   Лимиты ×3" : "Контракт   /   " + Orbit.Names[game.task] + "   " + game.progress + " из 3    +2 билета", 16, gold);
                 float x = left < 0 ? 126 : (origin.x - safe.x) / scale, y = left < 0 ? 407 : 270 + (safe.center.y - origin.y) / scale;
                 Disc(x, y, 69, cream, .17f);
                 Disc(x + pad.x * 47, y - pad.y * 47, 27, teal, .84f);
@@ -238,6 +264,21 @@ namespace Luna
                 }
 
                 Text(mid - 150, 80 + f * 12, 300, 45, amount == 0 ? "ВОЗВРАТ" : (amount > 0 ? "+" : "") + amount, 27, hue);
+            }
+        }
+
+        float confirmEnd;
+        void EndDayButton()
+        {
+            bool failed=game.bank<game.quota;
+            bool confirm=Time.time<confirmEnd;
+            if(failed && seat!=game.Leader)return;
+            string caption=game.InPlay?"ИДЁТ ИГРА":!failed?"ЗАВЕРШИТЬ ДЕНЬ":confirm?"ПОДТВЕРДИТЬ ПРОВАЛ":"СДАТЬСЯ";
+            if(Btn(width-242,339,222,caption,failed?pink:gold,60) && !game.InPlay)
+            {
+                if(!failed)Act(80);
+                else if(confirm){confirmEnd=0;Act(84);}
+                else confirmEnd=Time.time+3;
             }
         }
 
@@ -354,120 +395,26 @@ namespace Luna
             }
 
             if(t==2 && game.level>=5) Text(m-186,89,372,32,game.level==6?"ДЖЕКПОТ   "+game.jackpot+"   +   ×20":"ТРИ СИМВОЛА   ×20",17,gold);
+            if (!p.Moving && p.owner>=0 && (t==5 || t==6))
+                Text(m-185,90,370,35,t==5?"Сектор ×"+Orbit.Prizes[p.a]:"Победитель № "+(p.a+1),19,gold);
             if (viewing || p.Moving)
                 return;
             if(!p.Busy && g.stake==0 && RegisterInput(id)) return;
-            // Map a tap on the actual table plane into its local coordinates.
-            var ev = Event.current;
-            if (ev.type == EventType.MouseDown && ev.button == 0 && ev.mousePosition.y > 140 && ev.mousePosition.y < 445)
+            if(promptUntil>Time.time)Text(m-265,435,530,50,prompt,18,gold);
+            string instruction=t==0?"На поле   "+total+"   •   Выберите ставки и нажмите «Пуск»":
+                t==1 && g.stake>0?"Ваш ход   /   "+Mathf.CeilToInt(g.handTime)+" с":
+                t==6?"Машина № "+(runner+1)+"   /   Выберите дорожку и нажмите «Старт»":"";
+            if(instruction!="")
             {
-                var px = GUI.matrix.MultiplyPoint3x4(ev.mousePosition);
-                Ray ray = cam.ScreenPointToRay(new Vector3(px.x, Screen.height - px.y, 0));
-                float height = t == 0 ? 1.16f : t == 1 ? 1.22f : 1.25f;
-                if (new Plane(Vector3.up, new Vector3(0, height, 0)).Raycast(ray, out float reach))
-                {
-                    Vector3 local = ray.GetPoint(reach) - Centre(id);
-                    if (t == 1 && Mathf.Abs(local.x - .843f) < .21f && Mathf.Abs(local.z - .39f) < .27f && (g.stake > 0 || (!p.Busy && game.bank >= stake)))
-                    {
-                        Act(g.stake > 0 ? 1 : 0);
-                        ev.Use();
-                        return;
-                    }
-
-                    if (t == 0 && !p.Busy)
-                    {
-                        Vector3 d = rotor.InverseTransformDirection(local);
-                        float radius = new Vector2(d.x, d.z).magnitude;
-                        if (radius >= .45f && radius <= 1)
-                        {
-                            int pocket = Mathf.RoundToInt(Mathf.Atan2(d.x, -d.z) * 37 / (2 * Mathf.PI));
-                            number = Props.Wheel[(pocket + 37) % 37];
-                            AudioSource.PlayClipAtPoint(click, rotor.position);
-                            ev.Use();
-                            return;
-                        }
-                    }
-                }
+                Fill(m-241,484,482,37,navy,.9f);
+                Text(m-241,484,482,37,instruction,16,cream);
             }
-
-            if (g.stake > 0)
-            {
-                if (t != 1 || g.table!=id)
-                {
-                    Text(m - 240, 460, 480, 40, "Вернитесь к раздаче блэкджека");
-                    return;
-                }
-
-                if(game.level>=3 && g.cards.Length==2 && game.bank>=g.stake && Btn(m-122,403,244,"УДВОИТЬ   "+g.stake*2,gold,47)) Act(3);
-                if (Btn(m - 248, 464, 191, "ЕЩЁ", teal, 52))
-                    Act(1);
-                Text(m - 55, 464, 110, 52, Mathf.CeilToInt(g.handTime) + " с", 19);
-                if (Btn(m + 57, 464, 191, "ХВАТИТ", gold, 52))
-                    Act(2);
-                return;
-            }
-
-            if (p.Busy)
-                return;
-            if (game.bank < stake || stake<game.MinBet(id) || stake>game.MaxBet(id))
-            {
-                Text(m - 285, 462, 570, 55, "Введите доступную сумму или посетите бар", 17, pink);
-                return;
-            }
-
-            if (t == 0 || t == 3)
-            {
-                if (t == 3)
-                {
-                    for (int j = 0; j < 2; j++)
-                    {
-                        var pixel = cam.WorldToScreenPoint(dice[j].position);
-                        var point = GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(pixel.x, Screen.height - pixel.y, 0));
-                        if (GUI.Button(new Rect(point.x - 51, point.y - 49, 102, 98), GUIContent.none, GUIStyle.none))
-                        {
-                            Act(j);
-                            return;
-                        }
-                    }
-
-                    if(game.level>=2){ if(Btn(m-96,403,192,"ДУБЛЬ   ×6",gold,46)) Act(3); }
-                    else Text(m - 232, 404, 464, 42, "Левый кубик  < 7     •     Правый  > 7", 15, cream);
-                }
-
-                if (Btn(m - 290, 464, 177, t == 0 ? "КРАСНОЕ" : "МЕНЬШЕ 7", pink, 53))
-                    Act(0);
-                if (Btn(m - 102, 464, 177, t == 0 ? "ЧЁРНОЕ" : "БОЛЬШЕ 7", tile, 53))
-                    Act(1);
-                if (Btn(m + 86, 464, 178, t == 0 ? "№ " + number + "   ×36" : "РОВНО 7", teal, 53))
-                    Act(t == 0 ? number + 2 : 2);
-                if (t == 0)
-                {
-                    if(game.level>=4)
-                    {
-                        if(Btn(width-158,149,140,"ЧЁТ",gold,44))Act(39);
-                        if(Btn(width-158,198,140,"НЕЧЁТ",tile,44))Act(40);
-                    }
-                    if (Btn(m + 242, 222, 63, "+", tile))
-                        number = (number + 1) % 37;
-                    Text(m + 242, 268, 63, 41, number.ToString(), 22, gold);
-                    if (Btn(m + 242, 309, 63, "−", tile))
-                        number = (number + 36) % 37;
-                }
-            }
-            else
-            {
-                if (Btn(m - 153, 464, 306, (t == 1 ? "РАЗДАТЬ" : "КРУТИТЬ") + "   /   " + stake, teal, 53))
-                    Act(0);
-                if (t == 2)
-                {
-                    var lever = cam.WorldToScreenPoint(Centre(id) + new Vector3(0, .06f, -.59f));
-                    var v = GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(lever.x, Screen.height - lever.y, 0));
-                    if (GUI.Button(new Rect(m - 188, 163, 376, 208), GUIContent.none, GUIStyle.none))
-                        Act(0);
-                    if (v.y < 439 && GUI.Button(new Rect(v.x - 107, v.y - 25, 214, 50), GUIContent.none, GUIStyle.none))
-                        Act(0);
-                }
-            }
+            var ev=Event.current;
+            if(ev.type!=EventType.MouseDown || ev.button!=0 || ev.mousePosition.y<82 || ev.mousePosition.y>527)return;
+            Vector3 pixel=GUI.matrix.MultiplyPoint3x4(ev.mousePosition);
+            var ray=cam.ScreenPointToRay(new Vector3(pixel.x,Screen.height-pixel.y,0));
+            var hit=FindPad(id,ray);
+            if(hit!=null){PressPad(id,hit);ev.Use();}
         }
     }
 }

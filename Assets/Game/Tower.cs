@@ -6,13 +6,13 @@ namespace Luna
     public sealed partial class Orbit
     {
         public static readonly string[] Titles={"Бархат","Янтарь","Изумруд","Сапфир","Аметист","Корона"};
-        public static readonly string[] Perks={"Базовые игры","Дубль в костях ×6","Удвоение в блэкджеке","Чёт и нечёт в рулетке","Три символа ×20","Общий джекпот слотов"};
+        public static readonly string[] Perks={"Базовые игры","Дубль в костях ×6","Удвоение в блэкджеке","Двойной лимит рулетки","Три символа ×20","Общий джекпот слотов"};
         static readonly int[] scales={1,2,5,10,25,50};
         public int level=1, jackpot;
         public int Unlocked => Math.Min(6,1+(round-1)/3);
         public int Scale => scales[level-1];
         public int MinBet(int table) => 5*Scale*Multiplier(table);
-        public int MaxBet(int table) => 500*Scale*Multiplier(table);
+        public int MaxBet(int table) => 500*Scale*Multiplier(table)*(level>=4 && Kind(table)==0?2:1);
         public static bool AtElevator(Guest g) => Math.Abs(g.x)<2.8f && g.z<-17.75f;
         public bool InPlay => Array.Exists(tables,p=>p.Busy);
 

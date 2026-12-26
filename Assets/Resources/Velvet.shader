@@ -17,6 +17,7 @@
  half4 frag(v2f i):SV_Target {
  float3 p=i.world;
  half3 color=i.col;
+ if(p.x>60) return half4(color,1);
  float2 room = float2(round(p.x/14)*14,step(9,abs(p.z))*sign(p.z)*15);
  float2 q=p.xz-room;
  float pool=1/(1+dot(q,q)*.085);

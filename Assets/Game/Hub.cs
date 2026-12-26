@@ -96,6 +96,11 @@ public sealed class Hub
                     p.yaw = BitConverter.ToSingle(b, 9);
                     p.quiet = 0;
                     break;
+                case 7 when b.Length==1+Orbit.Fields*4:
+                    var chips=new int[Orbit.Fields];
+                    Buffer.BlockCopy(b,1,chips,0,b.Length-1);
+                    game.Action(p.id,0,0,chips);
+                    break;
                 case 3 when b.Length == 6:
                     game.Action(p.id,b[1],BitConverter.ToInt32(b,2));
                     break;

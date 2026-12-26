@@ -10,7 +10,7 @@ namespace Luna
     {
         Orbit game = new Orbit();
         Wire wire;
-        int seat = -1, watch = -1, stake = 20, number = 7;
+        int seat = -1, watch = -1, stake = 20;
         bool joining, menu = true, playing, atTable;
         string host = "", code = "", notice = "";
         float yaw, pitch = 5, sendIn, joinTime;
@@ -180,6 +180,9 @@ namespace Luna
             for (int i = 0; i < 6; i++)
                 BuildGuest(i);
             SetupShow();
+            BuildArcade();
+            BuildPads();
+            BuildHands();
             SetupAudio();
 #if UNITY_EDITOR || (DEVELOPMENT_BUILD && UNITY_STANDALONE)
             RunCaptureIfRequested();
@@ -415,7 +418,15 @@ namespace Luna
             if (Input.GetKeyDown(KeyCode.F9))
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "Luna-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"));
             Network();
+            hands.gameObject.SetActive(!menu && game.phase==1);
             AnimateSpeech();
+            if(game.phase!=4 && roof!=null && roof.gameObject.activeSelf)
+            {
+                roof.gameObject.SetActive(false);
+                foreach(var a in actors)a.gameObject.SetActive(false);
+                finaleTime=0;
+                lastBeat=0;
+            }
             UpdateTower();
             AnimateShow();
             if (menu)
@@ -435,7 +446,8 @@ namespace Luna
                 SetControls(-1, false);
                 cam.fieldOfView = 65;
                 Mute();
-                LobbyCamera();
+                if(game.phase==4)ShowEnding();
+                else LobbyCamera();
                 if (wire != null && (sendIn -= Time.deltaTime) < 0)
                 {
                     sendIn = 2;
@@ -449,7 +461,10 @@ namespace Luna
             {
                 playing = true;
                 stake=20*game.Scale;
+                ClearDraft(-1);
+                promptUntil=0;
                 mapOpen=false;
+                confirmEnd=0;
                 watch = -1;
                 atTable = false;
                 pitch = 5;
@@ -485,16 +500,34 @@ namespace Luna
             bool close = (atTable || watch >= 0) && near >= 0;
             Vector3 destination = new Vector3(focus.x, 1.65f, focus.z);
             Quaternion rot = Quaternion.Euler(pitch, watch < 0 ? yaw : focus.yaw, 0);
-            float fov = 65;
+            float fov = 74;
             if (close)
             {
                 var target = Centre(near);
                 int kind=Orbit.Kind(near);
                 if (kind == 2)
                 {
-                    target += new Vector3(0, .44f, -.57f);
-                    destination = target + new Vector3(0, .14f, -1.32f);
-                    fov = 48;
+                    target += new Vector3(0, .41f, -.57f);
+                    destination = target + new Vector3(0, .28f, -1.53f);
+                    fov = 53;
+                }
+                else if(kind==0)
+                {
+                    target+=new Vector3(0,.14f,-.63f);
+                    destination=target+new Vector3(0,3.68f,-2.68f);
+                    fov=54;
+                }
+                else if(kind==5)
+                {
+                    target+=new Vector3(0,.90f,-.06f);
+                    destination=target+new Vector3(0,.08f,-3.95f);
+                    fov=56;
+                }
+                else if(kind==6)
+                {
+                    target.z-=.14f;
+                    destination=target+new Vector3(0,2.96f,-3.1f);
+                    fov=50;
                 }
                 else if (kind == 4)
                 {
@@ -503,11 +536,11 @@ namespace Luna
                 }
                 else
                 {
-                    destination = target + (kind == 0 ? new Vector3(0, 2.46f, -1.52f) : kind == 1 ? new Vector3(0, 1.93f, -1.3f) : new Vector3(0, 1.96f, -1.32f));
-                    target.z -= kind == 0 ? .08f : .1f;
+                    destination = target + (kind == 1 ? new Vector3(0, 2.28f, -2.08f) : new Vector3(0, 1.96f, -1.32f));
+                    target.z -= .1f;
                     if (kind == 3)
                         target.y += .23f;
-                    fov = kind == 0 ? 52 : 48;
+                    fov = 51;
                 }
 
                 rot = Quaternion.LookRotation(target - destination);
@@ -519,12 +552,14 @@ namespace Luna
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, glide);
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, rot, close ? glide : blend);
             SetControls(near, close && watch < 0);
+            UpdatePads(near,close && watch<0);
+            AnimateHands(close,move.magnitude);
             UpdateCrowd(close,near);
             for (int i = 0; i < 6; i++)
             {
                 var g = game.team[i];
                 var a = actors[i];
-                bool visible = g != null && i != seat && i != watch && (!close || Orbit.Dist(g.x, g.z, near) > 2.3f);
+                bool visible = g != null && i != seat && i != watch && (!close || Orbit.Dist(g.x, g.z, near) > 3.3f);
                 if (a.gameObject.activeSelf != visible)
                     a.gameObject.SetActive(visible);
                 if (g == null)
