@@ -8,7 +8,7 @@ namespace Luna
     public partial class Club
     {
         static readonly string[] rules={"Туз старший   •   Восьмёрка — возврат","Выберите сторону монеты   ×2","Найдите шар   ×3","Три одинаковых — проигрыш","Старшая карта   •   Ничья — возврат"};
-        readonly Transform[] stations=new Transform[5],covers=new Transform[5];
+        readonly Transform[] stations=new Transform[5];
         readonly Transform[,] pieces=new Transform[5,4];
         void BuildSpecials()
         {
@@ -27,15 +27,6 @@ namespace Luna
                 root.position=Centre(id)-Vector3.up*1.09f;
                 Inscription(root,Orbit.Names[7+j],new Vector3(0,1.37f,1.04f),.204f,Gold);
                 foreach(var padKey in pads[id])padKey.obj.SetParent(root,true);
-                h=new Hall();
-                h.Ring(V.Zero,1.28f,0,.155f,Gold,24);
-                h.Ring(U*.16f,1.08f,0,1.07f,Ink,16,0x341c2e);
-                h.Ring(U*1.23f,1.11f,0,.06f,Gold,24);
-                h.Halo(U*1.94f,.63f,.06f,Gold,8);
-                h.Box(P(0,1.92f,0),1,.39f,.085f,Ink);
-                var plinth=covers[j]=MeshObject("Floor display",h);
-                plinth.position=root.position;
-                Inscription(plinth,"ЭТАЖ "+(j+2),new Vector3(0,1.92f,-.048f),.171f,Gold);
                 int count=new[]{1,1,4,3,2}[j];
                 for(int k=0;k<count;k++)
                 {
@@ -65,14 +56,6 @@ namespace Luna
                     }
                 }
             }
-        }
-        bool SetSpecial(int id)
-        {
-            bool open=game.Available(id);
-            int i=id-20;
-            if(stations[i].gameObject.activeSelf!=open)stations[i].gameObject.SetActive(open);
-            if(covers[i].gameObject.activeSelf==open)covers[i].gameObject.SetActive(!open);
-            return open;
         }
         void PlaySpecial(int id,Play p,float time)
         {

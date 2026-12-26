@@ -58,7 +58,7 @@ class Check
         room.Action(0, 80, 0);
         Is(room.quota == 1200 && room.bank == 1000);
         room.team[0].x=-3;room.team[0].z=-2;
-        room.Action(0, 82, 0);
+        room.Action(0, 100, 0);
         Is(room.tickets == 1 && room.shields == 1);
         var leader=room.team[0];
         leader.x=0;leader.z=4;
@@ -67,7 +67,7 @@ class Check
         room.Action(0,85,0);Is(!leader.seated && room.boarding==0);
         Enter(room);
         leader.x=-3;leader.z=-2;room.tickets=3;
-        room.Action(0,83,0);Is(room.seconds==300 && room.tickets==3);
+        room.Action(0,101,0);Is(room.seconds==300 && room.tickets==3);
         room.tickets=1;
         leader.x=Orbit.X[20];leader.z=Orbit.Z[20]-2;
         room.Action(0,0,50);Is(room.tables[20].owner==-1 && room.bank==1000);
@@ -113,7 +113,7 @@ class Check
             Is(game.MinBet(0)==day+4 && game.MaxBet(0)==450+50*day);
             Enter(game,game.Unlocked);
             var g=game.team[0];
-            Is(game.level==1+(day-1)/3 && game.Available(18+game.level) && !game.Available(19+game.level));
+            Is(game.level==1+(day-1)/3 && game.Available(game.level==1?18:18+game.level) && !game.Available(19+game.level));
             if(day==4)
             {
                 g.z=-19;game.Action(0,70,0);game.Tick(2.3f);Is(game.level==1);
@@ -131,6 +131,8 @@ class Check
             for(int i=0;i<280;i++)
             {
                 game.Tick(.05f);
+                foreach(var one in game.crowd)foreach(var two in game.crowd)
+                    if(one!=two)Is(Math.Abs(one.x-two.x)+Math.Abs(one.z-two.z)>.94f);
                 if(Array.Exists(game.crowd,v=>v.amazed && v.target==0))
                 {
                     saw=Array.Exists(Orbit.Read(game.Pack()).crowd,v=>v.amazed && v.target==0);
@@ -213,7 +215,7 @@ class Check
             var a=group.residents[1];Is(a.plan==1 || a.plan==2);
             scenarios|=a.plan;
             group.Tick(15);donor.x=0;donor.z=5;group.Action(0,70,0);group.Tick(3);
-            for(int k=0;k<240;k++)group.Tick(.1f);
+            for(int k=0;k<400;k++)group.Tick(.1f);
             var clone=Orbit.Read(group.Pack()).residents[1];
             Is(clone.plan==a.plan && clone.purse==a.purse && clone.time==a.time && clone.roll==a.roll);
             if(a.plan==1)Is(a.rounds==5 && a.roll>=1 && a.roll<=6 && a.purse<=50);
@@ -221,6 +223,62 @@ class Check
         }
         Is(scenarios==3);
         Console.WriteLine("PASS gifts, proximity, double spending, both NPC paths and snapshots");
+        var market=new Orbit(88);market.Add();market.Start(0,true);
+        var buyer=market.team[0];buyer.x=-3;buyer.z=-2;
+        int offered=0;
+        for(int day=1;day<=8;day++)
+        {
+            market.round=day;market.bought=0;market.tickets=10;
+            for(int slot=0;slot<3;slot++)
+            {
+                int item=market.Offer(slot);offered|=1<<item;
+                int oldTickets=market.tickets;
+                market.Action(0,100+slot,0);market.Action(0,100+slot,0);
+                Is(market.tickets==oldTickets-Orbit.Prices[item] && Orbit.Read(market.Pack()).Has(item));
+            }
+        }
+        Is(offered==255);
+        market.round=1;market.bought=1<<2;market.beacon=0;Enter(market);
+        buyer.x=-6;buyer.z=-9.8f;
+        int startingBank=market.bank;
+        Is(market.CanCollect(buyer));market.Action(0,81,0);
+        Is(market.bank==startingBank+70 && !market.CanCollect(buyer));
+        var party=new Orbit(94);party.Add();party.Start(0,true);Enter(party);
+        var winner=party.team[0];winner.x=0;winner.z=-6;
+        party.Action(0,0,120);party.tables[0].gross=300;
+        int peak=0;
+        for(int frame=0;frame<450;frame++)
+        {
+            party.Tick(.04f);
+            int cheers=0;
+            foreach(var a in party.crowd)
+            {
+                if(a.amazed)cheers++;
+                foreach(var b in party.crowd)if(a!=b)
+                {
+                    float dx=a.x-b.x,dz=a.z-b.z;
+                    Is(dx*dx+dz*dz>.98f);
+                    if(a.amazed && b.amazed)Is(dx*dx+dz*dz>=3.9f);
+                }
+            }
+            peak=Math.Max(peak,cheers);
+        }
+        Is(peak==3);
+        Console.WriteLine("PASS 450 crowd frames, three simultaneous spectators and magnet pickup");
+        int kindsSeen=0;
+        for(int run=0;run<30;run++)
+        {
+            var world=new Orbit(run);world.Add();world.Start(0,true);Enter(world);
+            world.level=1+run%6;
+            var guest=world.residents[0];guest.plan=1;guest.time=15;guest.purse=25;
+            for(int frame=0;frame<45;frame++)guest.Tick(1,world,0);
+            Is(world.Available(guest.table) && guest.rounds==5);
+            kindsSeen|=1<<Orbit.Kind(guest.table);
+            for(int table=0;table<25;table++)
+                if(!world.Available(table))Is(!Floor.Blocked(Orbit.X[table],Orbit.Z[table],world.level));
+        }
+        Is(kindsSeen==14);
+        Console.WriteLine("PASS rotating shop, purchases, hidden collisions, three resident games");
         var days=new Orbit(87);
         days.Add(); days.Start(0,true);
         var walker=days.team[0];
@@ -267,7 +325,8 @@ class Check
         Is(o.bank == 1000);
         for (int t = 0; t < Orbit.X.Length; t++)
         {
-            if(t>=20){o.level=t-18;o.round=1+3*(o.level-1);}
+            o.level=1;while(o.level<=6 && !o.Available(t))o.level++;
+            Is(o.level<=6);o.round=1+3*(o.level-1);
             g.x = Orbit.X[t];
             g.z = Orbit.Z[t] - 2;
             Is(!Floor.Blocked(g.x,g.z) && Orbit.Near(g.x,g.z)==t);
@@ -284,6 +343,7 @@ class Check
                 int funds=o.bank=50000;
                 int wager=Math.Max(20,o.MinBet(t));
                 g.wait = o.charge = 0;
+                int oldPool=o.jackpot;
                 int before = g.serial;
                 int choice=t>=20?i%(t==22?3:2):t==3?i%3:0;
                 o.Action(0,choice,wager);
@@ -306,6 +366,7 @@ class Check
                     {
                         int gross=0;
                         for(int line=0;line<5;line++)gross+=Orbit.LineBet(copy.bet,line)*Orbit.SlotRate(copy,line,o.level);
+                        if(o.level==6 && Orbit.SlotRate(copy,1,6)>2)gross+=oldPool+wager/10;
                         Is(gross==play.gross);
                     }
                     o.shift = 300;

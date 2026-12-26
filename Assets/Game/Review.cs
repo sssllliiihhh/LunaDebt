@@ -107,7 +107,7 @@ namespace Luna
             pitch=5;
             Me.x=-3;Me.z=-2;yaw=-90;
             yield return SaveFrame("Shop");
-            Act(82);
+            Act(100);
             Me.x=0;Me.z=3.65f;yaw=0;
             yield return SaveFrame("PickupHome");
             Act(80);yield return SaveFrame("Drive",1.8f);
@@ -128,7 +128,7 @@ namespace Luna
             Me.x=3.32f;Me.z=10.53f;yaw=189;pitch=30;
             yield return SaveFrame("Sleeping");
             int beforeGift=game.bank;
-            Act(96);
+            Interact();
             if(game.bank!=beforeGift-Orbit.Gift || game.residents[1].plan==0)throw new System.Exception("Gift rejected");
             game.residents[1].plan=2;
             Me.x=-3;Act(95);
@@ -139,7 +139,7 @@ namespace Luna
             yield return SaveFrame("Kiosk");
             Me.x=3;Me.z=11.6f;yaw=180;pitch=8;
             game.Tick(4.6f);
-            yield return SaveFrame("Bottle",.76f);
+            yield return SaveFrame("Bottle",1.18f);
             Me.x=-1.3f;yaw=0;pitch=5;
             Me.z=5;
             yield return SaveFrame("Lift");
@@ -147,8 +147,13 @@ namespace Luna
             yield return SaveFrame("Elevator",1);
             while(game.Transit)yield return null;
             yield return SaveFrame("02-Hall");
-            Me.x=10.9f;Me.z=-15;yaw=121;pitch=4;game.Tick(7.3f);
-            yield return SaveFrame("NeighbourDice");
+            Me.x=game.beacon%2==0?-6:6;Me.z=(game.beacon<2?-7:7)-1.5f;
+            yield return SaveFrame("Booster");
+            int beforePickup=game.bank;
+            Interact();
+            if(game.beacon>=0 || game.bank!=beforePickup+game.TokenValue)throw new System.Exception("Pickup failed");
+            var neighbour=game.residents[0];game.Tick(15);Me.x=neighbour.x-2.7f;Me.z=neighbour.z+1.4f;yaw=120;pitch=4;
+            yield return SaveFrame("NeighbourGame");
             Me.x=-1.3f;Me.z=-16;yaw=0;pitch=5;
             Act(91);
             yield return SaveFrame("Jump",.3f);
@@ -160,6 +165,9 @@ namespace Luna
             yield return SaveFrame("Quota",3);
             while(game.Transit)yield return null;
             yield return SaveFrame("Carry");
+            Me.x=-3;Me.z=-2;yaw=-90;
+            yield return SaveFrame("ShopTomorrow");
+            Me.x=0;yaw=0;
             Me.x=0;Me.z=4;Act(80);game.Tick(5);Me.z=5;Act(70);game.Tick(3);
             game.bank=0;Me.z=-19;Act(84);game.Tick(3);Me.z=-5;Act(80);game.Tick(5);
             yield return SaveFrame("Failed");
@@ -177,6 +185,9 @@ namespace Luna
             game.bank=100000;
             for(int table=20;table<25;table++)
             {
+                game.level=table-18;atTable=false;yield return null;
+                Me.x=0;Me.z=-12;yaw=0;pitch=9;
+                yield return SaveFrame("Floor-"+game.level);
                 Me.x=Orbit.X[table];Me.z=Orbit.Z[table]-2.18f;atTable=true;
                 yield return SaveFrame("Special-"+table);
                 stake=game.MinBet(table);
@@ -202,6 +213,7 @@ namespace Luna
             pitch=5;
             for(int id=Fortune;id<=Derby;id++)
             {
+                game.level=id==Fortune?1:2;atTable=false;yield return null;
                 Me.x=Orbit.X[id];Me.z=Orbit.Z[id]-2.6f;atTable=true;
                 yield return SaveFrame("Arcade-"+id);
                 if(id==Derby)PressPad(id,pads[id][2]);
@@ -210,6 +222,7 @@ namespace Luna
                 yield return SaveFrame("Run-"+id,2.3f);
                 while(game.tables[id].Busy)yield return null;
             }
+            game.level=1;atTable=false;yield return null;
             for (int table = 0; table < 5; table++)
             {
                 Me.x = Orbit.X[table];
@@ -243,7 +256,7 @@ namespace Luna
                 if (table < 4)
                 {
                     var play = game.tables[table];
-                    if(table==0)play.gross=play.bet*2; // deterministic crowd test
+                    if(table==0)play.gross=play.bet+200; // deterministic crowd test
                     yield return SaveFrame("0" + (table + 3) + "-Motion", table == 1 ? .61f : play.duration * .43f);
                     while (play.Moving)
                         yield return null;

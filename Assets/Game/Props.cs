@@ -264,7 +264,7 @@ namespace Luna
             var h = new Hall();
             V x = V.UnitX, y = V.UnitZ;
             h.Box(V.Zero, .335f, .009f, .466f, 0xccc1ad);
-            Tile(h, U * .005f, x * .168f, y * .234f, White);
+            Tile(h, U * .0065f, x * .168f, y * .234f, White);
             int ink = suit < 2 ? Red : Ink;
             if (rank != '?')
             {
@@ -273,24 +273,24 @@ namespace Luna
                 {
                     V corner = (-x * .114f + y * .167f) * k;
                     float size = rank == 'T' ? .008f : .013f;
-                    Type(h, value, corner + U * .006f, x * size * k, y * .013f * k, ink);
-                    Suit(h, suit, corner - y * .085f * k + U * .006f, x * .027f * k, y * .027f * k, ink);
+                    Type(h, value, corner + U * .009f, x * size * k, y * .013f * k, ink);
+                    Suit(h, suit, corner - y * .085f * k + U * .009f, x * .027f * k, y * .027f * k, ink);
                 }
 
-                Suit(h, suit, U * .006f, x * .084f, y * .09f, ink);
+                Suit(h, suit, U * .009f, x * .084f, y * .09f, ink);
             }
 
-            Tile(h, -U * .005f, x * .155f, y * .22f, Gold);
-            Tile(h, -U * .006f, x * .145f, y * .21f, 0x44205c);
+            Tile(h, -U * .0065f, x * .155f, y * .22f, Gold);
+            Tile(h, -U * .009f, x * .145f, y * .21f, 0x44205c);
             for (int i = 0; i < 8; i++)
             {
                 float a = i * Tau / 8;
                 V d = Dir(a), r = Dir(a + Tau / 4);
-                h.Tri(-U * .007f + d * .135f, -U * .007f + r * .041f, -U * .007f - r * .041f, i % 2 == 0 ? Gold : Rose);
+                h.Tri(-U * .011f + d * .135f, -U * .011f + d*.046f + r * .018f, -U * .011f + d*.046f - r * .018f, i % 2 == 0 ? Gold : Rose);
             }
 
-            Disc(h, -U * .008f, x * .041f, y * .041f, Ink);
-            Disc(h, -U * .009f, x * .023f, y * .023f, Mint);
+            Disc(h, -U * .013f, x * .041f, y * .041f, Ink);
+            Disc(h, -U * .015f, x * .023f, y * .023f, Mint);
             return h;
         }
 
@@ -300,8 +300,8 @@ namespace Luna
             {
                 V x=V.UnitX,y=U,d=-V.UnitZ;
                 Tile(h,V.Zero,x*.183f,y*.148f,0xf5d296);
-                Tile(h,d*.001f,x*.179f,y*.144f,White);
-                V p=d*.004f;
+                Tile(h,d*.003f,x*.179f,y*.144f,White);
+                V p=d*.006f;
                 if (i == 0)
                     Suit(h, 0, p, x * .116f, y * .118f, Red);
                 if (i == 1)

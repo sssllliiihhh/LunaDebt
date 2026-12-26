@@ -61,7 +61,7 @@ namespace Luna
                     var tray=new Hall();
                     tray.Box(V.Zero,3.59f,.12f,1.48f,0xa56727);
                     tray.Box(P(0,.07f,0),3.52f,.038f,1.42f,0x0d4937);
-                    MeshObject("Roulette layout",tray).position=Centre(id)+new Vector3(0,.11f,-1.65f);
+                    MeshObject("Roulette layout",tray,tableRoots[id]).position=Centre(id)+new Vector3(0,.11f,-1.65f);
                     for(int j=0;j<3;j++)
                         Add(43+j,(j*12+1)+" – "+(j*12+12),-.717f+j*.717f,.229f,-1.12f,.717f,.215f,Green,.132f);
                     Add(2,"0",-1.56f,.229f,-1.59f,.26f,.708f,Green,.17f);
@@ -133,7 +133,7 @@ namespace Luna
                 token.Ring(V.Zero,.066f,0,.045f,Gold,16,Ice);
                 token.Ring(U*.046f,.054f,0,.012f,0x385aa6,16);
                 token.Ring(U*.059f,.035f,.025f,0,Ice,16);
-                key.chip=MeshObject("Chip",token);
+                key.chip=MeshObject("Chip",token,key.obj.parent);
                 key.chip.position=key.rest+new Vector3(key.width*.36f,.057f,-.043f);
             }
             if(key.chip!=null && key.chip.gameObject.activeSelf!=show)key.chip.gameObject.SetActive(show);
@@ -141,7 +141,7 @@ namespace Luna
         void UpdatePads(int near,bool focused)
         {
             int seconds=Mathf.Max(0,Mathf.CeilToInt(game.charge));
-            int tips=75*game.Scale;
+            int tips=game.BarTips;
             if(game.flux==1)tips+=tips/2;
             if(seconds!=lastSeconds || tips!=lastTips)
             {
@@ -159,7 +159,7 @@ namespace Luna
             for(int id=0;id<pads.Length;id++)
             {
                 int kind=Orbit.Kind(id);
-                if(kind!=0 && kind!=6)continue;
+                if(!game.Available(id) || (kind!=0 && kind!=6))continue;
                 var play=game.tables[id];
                 foreach(var k in pads[id])
                 {

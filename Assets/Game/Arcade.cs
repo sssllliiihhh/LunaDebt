@@ -36,7 +36,7 @@ namespace Luna
                 h.Halo(hub+P(d.X*1.368f,d.Z*1.368f,-.025f),.04f,.04f,0xffeda3,10);
             }
             h.Tri(P(-.146f,3.51f,-.22f),P(.146f,3.51f,-.22f),P(0,3.13f,-.22f),Rose);
-            var stand=MeshObject("Sunburst",h);
+            var stand=MeshObject("Sunburst",h,tableRoots[Fortune]);
             stand.position=Centre(Fortune)-Vector3.up*1.09f;
             h=new Hall();
             V Point(float n,float r)=>P(-Mathf.Sin(n*Tau/16)*r,Mathf.Cos(n*Tau/16)*r,0);
@@ -49,7 +49,8 @@ namespace Luna
                     float a=i-.5f+j*.2f;
                     h.Quad(Point(a,.29f),Point(a,1.32f),Point(a+.2f,1.32f),Point(a+.2f,.29f),c);
                 }
-                h.Quad(Point(i-.5f,.29f),Point(i-.5f,1.32f),Point(i-.48f,1.32f),Point(i-.48f,.29f),Gold);
+                var gap=P(0,0,-.006f);
+                h.Quad(Point(i-.5f,.29f)+gap,Point(i-.5f,1.32f)+gap,Point(i-.48f,1.32f)+gap,Point(i-.48f,.29f)+gap,Gold);
             }
             h.Halo(P(0,0,-.008f),.34f,.035f,Gold);
             prizeWheel=MeshObject("Sixteen rays",h,stand);
@@ -83,7 +84,7 @@ namespace Luna
             }
             h.Box(P(0,1.49f,1.41f),2.88f,.82f,.1f,Ink);
             h.Box(P(0,1.91f,1.4f),2.91f,.038f,.15f,Gold);
-            var track=MeshObject("Comet sprint",h);
+            var track=MeshObject("Comet sprint",h,tableRoots[Derby]);
             track.position=Centre(Derby)-Vector3.up*1.09f;
             Inscription(track,"К О М Е Т А    /    ×4",new Vector3(0,1.53f,1.34f),.237f,Gold);
         }

@@ -34,12 +34,12 @@ namespace Luna
 
             return walls;
         }
-        public static bool Blocked(float x,float z)
+        public static bool Blocked(float x,float z,int floor=0)
         {
             foreach(var b in Blocks)
                 if(Math.Abs(x-b.x)<b.w*.5f+.52f && Math.Abs(z-b.z)<b.d*.5f+.52f)return true;
             for(int i=0;i<Orbit.X.Length;i++)
-                if(Orbit.Dist(x,z,i)<Orbit.Radius[i])return true;
+                if((floor==0 || Orbit.OnFloor(floor,i)) && Orbit.Dist(x,z,i)<Orbit.Radius[i])return true;
             return false;
         }
     }

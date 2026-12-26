@@ -149,9 +149,9 @@ namespace Luna
             }
 
             for(int i=0;i<2;i++) residents[i]=new Resident();
+            bought=0;charm=false;
             shields = progress = 0;
-            task = rng.Next(6);
-            if(task>=4)task++;
+            task=rng.Next(3);
             for (int i = 0; i < tables.Length; i++)
                 tables[i] = new Play();
             beacon = rng.Next(4);
@@ -180,12 +180,13 @@ namespace Luna
             return (float)Math.Sqrt(x * x + z * z);
         }
 
-        public static int Near(float x, float z)
+        public static int Near(float x, float z,int floor=0)
         {
             int best=-1;
             float gap=1.65f;
             for(int i=0;i<X.Length;i++)
             {
+                if(floor!=0 && !OnFloor(floor,i))continue;
                 if(Kind(i)==2 && z>Z[i]+.2f) continue;
                 float d=Dist(x,z,i)-Radius[i];
                 if(d<gap){ best=i; gap=d; }
@@ -198,7 +199,7 @@ namespace Luna
             if(phase!=1 || Transit || g.seated || (route==Stop.Casino && seconds<=0))return;
             if (float.IsNaN(dx + dz + yaw) || Math.Abs(dx) > 1 || Math.Abs(dz) > 1 || Math.Abs(yaw) > 100000)
                 return;
-            float s = (g.sprinting?8.25f:4.7f) * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
+            float s = (g.sprinting?(Has(3)?10.3125f:8.25f):4.7f) * Math.Min(dt, .2f) / Math.Max(1, (float)Math.Sqrt(dx * dx + dz * dz));
             int steps=Math.Max(1,(int)Math.Ceiling(s/.12f));
             for(int i=0;i<steps;i++)
             {
@@ -229,7 +230,7 @@ namespace Luna
                     if(g.height<=0)g.height=g.velocity=0;
                 }
             }
-            foreach(var r in residents)r.Tick(dt,route);
+            for(int i=0;i<2;i++)residents[i].Tick(dt,this,i);
             if(route!=Stop.Casino){Journey(dt);return;}
             TickCrowd(dt);
             bonus -= dt;
@@ -316,6 +317,7 @@ namespace Luna
             if (g.table != 4)
             {
                 var p = tables[g.table];
+                if(gross>bet && charm){gross+=Math.Max(1,(gross-bet)/4);charm=false;}
                 if (gross < bet && shields > 0)
                 {
                     gross = bet;
@@ -384,19 +386,13 @@ namespace Luna
             }
             if(choice==91)
             {
-                if(g.height==0 && g.velocity==0)g.velocity=6.4f;
+                if(g.height==0 && g.velocity==0)g.velocity=Has(7)?7.68f:6.4f;
                 return;
             }
             if(choice==93 || choice==94){g.sprinting=choice==93;return;}
             if(choice==90 || choice==92){g.pose=choice-90;g.gesture=2;return;}
             if(choice==80){BoardCar(id);return;}
-            if(choice==82 || choice==83)
-            {
-                if(!AtShop(g) || tickets<2)return;
-                tickets-=2;
-                if(choice==82)shields++;else seconds+=18;
-                return;
-            }
+            if(choice>=100 && choice<=102){Purchase(g,choice-100);return;}
             if(seconds<=0)return;
             if(choice>=70 && choice<=75){Ride(id,choice-69);return;}
             if(route!=Stop.Casino)return;
@@ -407,13 +403,11 @@ namespace Luna
             }
             if(choice==81)
             {
-                if(beacon<0)return;
-                float x=g.x-(beacon%2==0?-6:6),z=g.z-(beacon<2?-7:7);
-                if(x*x+z*z>3.24f)return;
-                bank+=35*Scale;collector=id;beacon=-1;bonus=3;
+                if(!CanCollect(g))return;
+                bank+=TokenValue;collector=id;beacon=-1;bonus=3;
                 return;
             }
-            int t = Near(g.x, g.z);
+            int t = Near(g.x, g.z,level);
             if (!Available(t) || (t == 4 && g.wait > 0))
                 return;
             if (g.stake > 0)
@@ -453,7 +447,7 @@ namespace Luna
                 g.table = t;
                 charge = 22;
                 cell++;
-                Pay(g, 75*Scale, "ЧАЕВЫЕ  " + cell);
+                Pay(g, BarTips, "ЧАЕВЫЕ  " + cell);
                 return;
             }
 

@@ -1,4 +1,4 @@
-﻿Shader "Luna/Velvet" {
+Shader "Luna/Velvet" {
  SubShader { Pass {
  Cull Off
  CGPROGRAM
@@ -18,6 +18,7 @@
  float3 p=i.world;
  half3 color=i.col;
  if(p.x>60) return half4(color,1);
+ float footprint=max(length(ddx(p.xz)),length(ddy(p.xz)));
  float2 room = float2(round(p.x/14)*14,step(9,abs(p.z))*sign(p.z)*15);
  float2 q=p.xz-room;
  float pool=1/(1+dot(q,q)*.085);
@@ -27,10 +28,11 @@
      float2 uv=p.xz*1.24;
      float2 tile=abs(frac(float2(uv.x+uv.y,uv.x-uv.y))-.5);
      float diamond=max(tile.x,tile.y);
-     float fade=1-saturate(length(_WorldSpaceCameraPos.xyz-p)*.065);
+     float fade=(1-saturate(length(_WorldSpaceCameraPos.xyz-p)*.065))*(1-smoothstep(.021,.09,footprint));
      float weave=smoothstep(.45,.49,diamond)+.7*(1-smoothstep(.02,.06,abs(length(tile)-.2)));
      float border=min(abs(abs(p.x)-2.25),abs(abs(p.z)-2.05));
-     float borderMask=1-smoothstep(.014,.039,min(border,abs(border-.135)));
+     float aa=max(.012,footprint*.48);
+     float borderMask=(1-smoothstep(.026-aa,.026+aa,min(border,abs(border-.135))))*saturate(.045/aa);
      color=lerp(_Carpet.rgb,_Carpet.rgb*.47,step(2.25,abs(p.x))*step(2.05,abs(p.z)));
      color+=half3(.23,.107,.045)*weave*fade;
      color=lerp(color,half3(.93,.61,.24),borderMask*.85);

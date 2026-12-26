@@ -71,6 +71,15 @@ namespace Luna
             if(currentFloor!=game.level)
             {
                 currentFloor=game.level;
+                for(int id=0;id<tableRoots.Length;id++)
+                    tableRoots[id].gameObject.SetActive(game.Available(id));
+                for(int i=0;i<9;i++)if(i!=1)
+                    for(int j=0;j<2;j++)
+                    {
+                        var sign=zoneSigns[i,j];
+                        sign.text=game.RoomName(i);
+                        sign.characterSize=Mathf.Min(.071f,.85f/sign.text.Length);
+                    }
                 velvet.SetColor("_Carpet",Tone(carpets[currentFloor-1]));
                 marquee.text="◆   "+currentFloor+"   /   "+Orbit.Titles[currentFloor-1].ToUpper()+"   ◆";
                 playing=false;
@@ -114,7 +123,7 @@ namespace Luna
                 if(Btn(mid-196+i%2*198,156+i/2*57,191,caption,i>=game.Unlocked?navy:i+1==game.Unlocked?gold:tile,50)
                     && i<game.Unlocked && seat==game.Leader && !game.InPlay)Act(70+i);
             }
-            Text(mid-198,337,396,34,"Доступно • "+Orbit.Perks[game.Unlocked-1],17,teal);
+            Text(mid-198,337,396,34,"На "+game.Unlocked+" этаже • "+Orbit.Perks[game.Unlocked-1],17,teal);
             Text(mid-198,372,396,40,game.InPlay?"Дождитесь окончания ставок":seat==game.Leader?"Вся команда едет вместе":"Этаж выбирает ведущий",16,cream);
             if(Inside && seat==game.Leader && !game.InPlay && Btn(mid-192,413,384,confirmEnd>Time.time?"ПОДТВЕРДИТЬ СПУСК":"К ЛИМУЗИНУ  /  ЗАКОНЧИТЬ ДЕНЬ",tile,43))
             {

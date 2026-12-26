@@ -100,7 +100,7 @@ namespace Luna
             }
         }
 
-        void Station(int t)
+        public void Station(int t)
         {
             V p = P(Orbit.X[t], 0, Orbit.Z[t]);
             int c = t>=15 ? 0xffdf84 : Orbit.Kind(t)==2 ? (t%2==0?Rose:0xb369ff) : 0xbe7834;
@@ -109,6 +109,7 @@ namespace Luna
             Ring(p + U * .025f, r + .35f, 0, 0, Ink);
             Ring(p + U * .03f, r + .35f, r + .3f, 0, c);
             Ring(p + U * .034f, r + .21f, r + .18f, 0, Gold);
+            if(t>=7 || t==5)return;
             Ring(p + U * .04f, r * .68f, 0, .11f, Gold);
             Ring(p + U * .15f, r * .58f, 0, .64f, Dark, 32, Ink);
             Ring(p + U * .21f, r * .59f, 0, .04f, c);
@@ -169,14 +170,14 @@ namespace Luna
                 }
                 else if (t == 1)
                 {
-                    Ring(p + U * 1.078f, 1.14f, 1.121f, 0, Gold, 80);
-                    Ring(p + U * 1.078f, 1.09f, 1.084f, 0, Mint, 80);
+                    Ring(p + U * 1.082f, 1.14f, 1.121f, 0, Gold, 80);
+                    Ring(p + U * 1.083f, 1.09f, 1.084f, 0, Mint, 80);
                     Box(p + P(.843f, 1.147f, .39f), .38f, .142f, .51f, 0xe5c39d);
                     Box(p + P(.843f, 1.223f, .39f), .33f, .014f, .47f, 0x44205c);
                     Ring(p + P(.843f, 1.233f, .39f), .102f, .084f, 0, Gold, 6);
                 }
                 else
-                    Ring(p + U * 1.078f, .824f, .799f, 0, Gold);
+                    Ring(p + U * 1.082f, .824f, .799f, 0, Gold);
                 for (int i = 0; i < 9; i++)
                     for (int k = 0; k < 1 + i % 4; k++)
                         Ring(p + Dir(.42f + i * .285f) * r * .754f + U * (1.08f + .045f * k), .095f, 0, .04f, k % 2 == 0 ? c : Ice, 12);

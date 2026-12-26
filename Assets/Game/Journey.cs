@@ -110,7 +110,7 @@ namespace Luna
             h.Box(quilt,quiltW,.13f,quiltL,0x375155);
             for(int j=-5;j<=5;j++)
             {
-                V stripe=quilt+P(0,.066f,j*(quiltL-.36f)/10);
+                V stripe=quilt+P(0,.069f,j*(quiltL-.36f)/10);
                 V dx=V.UnitX*(quiltW*.5f-.055f),dz=V.UnitZ*.014f;
                 h.Quad(stripe-dx-dz,stripe+dx-dz,stripe+dx+dz,stripe-dx+dz,0x609490);
             }
@@ -159,15 +159,15 @@ namespace Luna
             Neighbourhood(h,false);
             var home=MeshObject("Old boarding house",h);
             home.position=Cottage;
-            Inscription(home,"СНАРЯЖЕНИЕ",new Vector3(-4.47f,2,-2),.287f,Gold).transform.localRotation=Quaternion.Euler(0,-90,0);
+            Inscription(home,"ЛАВКА",new Vector3(-4.47f,2,-2),.287f,Gold).transform.localRotation=Quaternion.Euler(0,-90,0);
             Inscription(home,"ВЫХОД",new Vector3(0,3.86f,.71f),.31f,0xffcd80);
             Inscription(home,"ЛИМУЗИН",new Vector3(0,2.24f,6.1f),.33f,Gold);
             h=new Hall();
             h.Box(P(0,-.11f,0),18,.2f,18,stone);
             for(int j=-6;j<=6;j++)
             {
-                h.Box(P(j,.001f,0),.02f,.01f,16,0x66566a);
-                h.Box(P(0,.001f,j),12,.01f,.02f,0x66566a);
+                h.Box(P(j,.002f,0),.02f,.01f,16,0x66566a);
+                h.Box(P(0,.006f,j),12,.01f,.02f,0x66566a);
             }
             h.Box(P(0,.02f,.7f),4,.03f,12,0x832044);
             h.Box(P(0,3.5f,7),15,7,.52f,0x301829);
@@ -379,6 +379,9 @@ namespace Luna
         }
 
         readonly Transform[] sleeping=new Transform[2],bottles=new Transform[2],streetDice=new Transform[2];
+        readonly Transform[] upper=new Transform[2],lower=new Transform[2],grip=new Transform[2];
+        readonly Transform[,] guestCards=new Transform[2,2];
+        readonly MeshFilter[,] guestSlots=new MeshFilter[2,3];
         readonly Patron[] walkers=new Patron[2];
         void BuildResident(int i,int coat,int skin,int hat)
         {
@@ -398,6 +401,20 @@ namespace Luna
             h.Box(-U*.49f,.16f,.16f,.18f,skin);
             v.left=MeshObject("Left arm",h,v.body);
             v.right=Instantiate(v.left,v.body);
+            h=new Hall();
+            h.Box(-U*.5f,.157f,1.05f,.17f,coat);
+            upper[i]=MeshObject("Sleeve",h,v.body);
+            lower[i]=Instantiate(upper[i],v.body);
+            h=new Hall();
+            h.Box(V.Zero,.135f,.134f,.155f,skin);
+            grip[i]=MeshObject("Grip",h,v.body);
+            for(int j=0;j<3;j++)
+            {
+                var symbol=MeshObject("Guest reel",Props.SymbolTile(0),v.body);
+                symbol.localPosition=new Vector3((j-1)*.34f,1.69f,1.14f);
+                guestSlots[i,j]=symbol.GetComponent<MeshFilter>();
+                if(j<2)guestCards[i,j]=MeshObject("Guest hand",Props.Card('?',0),v.body);
+            }
             v.left.localPosition=new Vector3(-.356f,1.17f,0);
             v.right.localPosition=new Vector3(.356f,1.17f,0);
             h=new Hall();
@@ -411,7 +428,7 @@ namespace Luna
             h.Ring(-U*.13f,.077f,0,.305f,0x418e7c,12);
             h.Ring(-U*.07f,.079f,0,.164f,0xffe9c9,12);
             h.Ring(U*.175f,.037f,0,.148f,0x77c4ad,12);
-            h.Ring(U*.307f,.041f,0,.037f,Rose,12);
+            h.Ring(U*.307f,.042f,0,.037f,0xc9dacc,12);
             bottles[i]=MeshObject("Bottle",h,v.body);
             streetDice[i]=MeshObject("Private roll",Props.Die(),v.body);
             streetDice[i].localScale=Vector3.one*.55f;
@@ -434,11 +451,13 @@ namespace Luna
                 if(asleep && street)blankets[i].localScale=new Vector3(1,1+.048f*Mathf.Sin(Time.time*(1.4f+i*.26f)+i*2),1);
                 bool casino=a.plan==1;
                 bool visible=!menu && game.phase==1 && !asleep &&
-                    (street && (!casino || t<Orbit.Resident.ToLift) || Inside && casino && t>=Orbit.Resident.ToLift);
+                    (street && (!casino || t<Orbit.Resident.ToLift) || Inside && casino && a.table>=0 && t>=Orbit.Resident.ToLift);
+                if(visible && Inside && ((atTable || watch>=0) && Orbit.Dist(cam.transform.position.x,cam.transform.position.z,a.table)<4.7f ||
+                    (cam.transform.position-new Vector3(a.x,1.5f,a.z)).sqrMagnitude<.78f))visible=false;
                 v.body.gameObject.SetActive(visible);
                 if(!visible)continue;
                 Vector3 pos=new Vector3(s*3,0,8.56f);
-                float yaw=0,clock=Inside?a.indoor:t;
+                float yaw=0,clock=t;
                 bool walking=false;
                 void Leg(float start,float end,float x,float z)
                 {
@@ -454,10 +473,10 @@ namespace Luna
                 string message=t<2?"Спасибо!":t<4?(casino?"Попытаю удачу!":"Загляну в магазин"):"";
                 if(Inside)
                 {
-                    pos=new Vector3(i,0,-18);
-                    Leg(0,5,14+s*.55f,-17.6f);
-                    Leg(5,6,14+s*.55f,-16.58f);
-                    message=a.rounds==0?"Ставлю на 4–6":(a.roll>=4?"Выиграл!":"Не повезло")+"  •  "+a.purse;
+                    pos=new Vector3(a.x,0,a.z);
+                    yaw=a.yaw;walking=a.playTime<=0;
+                    message=walking?Orbit.Names[Orbit.Kind(a.table)]:a.rounds==0?"":
+                        (a.won?"Выиграл!":Orbit.Kind(a.table)==1 && a.first==a.second && a.first<=21?"Ничья":"Не повезло")+"  •  "+a.purse;
                 }
                 else if(casino)
                 {
@@ -469,11 +488,12 @@ namespace Luna
                 else
                 {
                     Leg(1,5,13.65f*s,6);
-                    if(t>=5 && t<6.5f){yaw=90*s;message="Бутылку водки, пожалуйста";}
+                    if(t>=5 && t<6.5f){yaw=90*s;message="";}
                     Leg(6.5f,10,3*s,8.56f);
                 }
                 bool drinking=!casino && t>=10;
-                float sip=drinking?Mathf.SmoothStep(0,1,Mathf.Clamp01(Mathf.Sin((t-10)*1.7f)*1.8f)):0;
+                float cycle=(t-10)%5.2f;
+                float sip=drinking?Mathf.SmoothStep(0,1,Mathf.Min(cycle/.88f,(3.08f-cycle)/.94f)):0;
                 float step=walking?Mathf.Sin(clock*11)*29:0;
                 pos.y=Mathf.Abs(step)*.0017f;
                 v.body.SetPositionAndRotation((Inside?Vector3.zero:Lobby)+pos,Quaternion.Euler(0,yaw,drinking?4*Mathf.Sin(t*2):0));
@@ -482,24 +502,67 @@ namespace Luna
                 v.shoe.localRotation=Quaternion.Euler(-step,0,0);
                 v.left.localRotation=Quaternion.Euler(step,0,-6);
                 bool holding=!casino && t>=6;
-                float phase=(a.indoor-6)%3;
-                bool playingDice=Inside && a.indoor>=6;
-                float arm=holding? -32-86*sip:playingDice? -56-47*Mathf.Sin(Mathf.Min(1,phase)*Mathf.PI):-step;
-                v.right.localRotation=Quaternion.Euler(arm,0,6-32*sip);
+                float phase=a.playTime%3;
+                int gameKind=Inside && a.playTime>0?Orbit.Kind(a.table):-1;
+                float u=a.rounds>=5?1:Mathf.Min(1,phase);
+                v.right.gameObject.SetActive(!holding);
+                upper[i].gameObject.SetActive(holding);
+                lower[i].gameObject.SetActive(holding);
+                grip[i].gameObject.SetActive(holding);
                 bottles[i].gameObject.SetActive(holding);
                 if(holding)
                 {
-                    bottles[i].position=v.right.TransformPoint(0,-.49f,.066f);
-                    bottles[i].localRotation=Quaternion.Euler(-58*sip,0,36*sip);
+                    // Keep the neck at the lips during a sip. Both sleeve segments follow the hand.
+                    var bottle=bottles[i];
+                    float tilt=-101+3*Mathf.Sin(6*cycle);
+                    bottle.localRotation=Quaternion.Euler(Mathf.Lerp(-7,tilt,sip),0,18*sip);
+                    var mouth=new Vector3(.012f,1.384f,.277f);
+                    var rest=new Vector3(.448f,.758f+.025f*Mathf.Sin(t*6),.287f);
+                    bottle.localPosition=Vector3.Lerp(rest,mouth-bottle.localRotation*Vector3.up*.344f,sip)
+                        +Vector3.forward*(.16f*Mathf.Sin(sip*Mathf.PI));
+                    var hand=grip[i];
+                    hand.localPosition=bottle.localPosition+bottle.localRotation*new Vector3(.066f,.023f,0);
+                    hand.localRotation=bottle.localRotation;
+                    var shoulder=v.right.localPosition;
+                    var axis=hand.localPosition-shoulder;
+                    var bend=Vector3.ProjectOnPlane(new Vector3(.75f,-1,.16f),axis).normalized;
+                    var elbow=shoulder+axis*.5f+bend*Mathf.Sqrt(Mathf.Max(.004f,.373f*.373f-axis.sqrMagnitude*.25f));
+                    void Sleeve(Transform tr,Vector3 start,Vector3 end)
+                    {
+                        tr.localPosition=start;
+                        tr.localRotation=Quaternion.FromToRotation(Vector3.down,end-start);
+                        tr.localScale=new Vector3(1,(end-start).magnitude,1);
+                    }
+                    Sleeve(upper[i],shoulder,elbow);Sleeve(lower[i],elbow,hand.localPosition);
                 }
-                streetDice[i].gameObject.SetActive(playingDice);
-                if(playingDice)
+                else v.right.localRotation=Quaternion.Euler(gameKind<0?-step:-58-44*Mathf.Sin(u*Mathf.PI),0,6);
+                streetDice[i].gameObject.SetActive(gameKind==3);
+                if(gameKind==3)
                 {
-                    float u=a.rounds>=5?1:Mathf.Min(1,phase);
                     var die=streetDice[i];
-                    die.localPosition=new Vector3(0,1.19f+1.86f*u*(1-u),.77f+.23f*u);
+                    die.localPosition=new Vector3(0,1.19f+1.86f*u*(1-u),.99f+.23f*u);
                     die.localRotation=Quaternion.Euler(720*u,0,360*u)*Quaternion.FromToRotation(To(Props.Normals[Mathf.Max(1,(int)a.roll)-1]),Vector3.up);
                     if(u<1)message="Ставлю на 4–6";
+                }
+                for(int j=0;j<3;j++)
+                {
+                    var symbol=guestSlots[i,j];
+                    symbol.gameObject.SetActive(gameKind==2);
+                    if(gameKind==2)
+                    {
+                        int index=u<1?((int)(phase*18)+j*2)%6:j==0?a.first:j==1?a.second:a.roll-1;
+                        symbol.sharedMesh=symbols[Mathf.Clamp(index,0,5)];
+                        if(u<1)message="Крутим!";
+                    }
+                    if(j>=2)continue;
+                    var card=guestCards[i,j];
+                    card.gameObject.SetActive(gameKind==1);
+                    if(gameKind==1)
+                    {
+                        card.localPosition=new Vector3(j*.38f-.19f,1.107f+.17f*Mathf.Sin(u*Mathf.PI),.93f+.42f*u);
+                        card.localRotation=Quaternion.Euler(0,j*10-5,180*(1-u));
+                        message=u<1?"Раздача":a.first+" : "+a.second+"  •  "+a.purse;
+                    }
                 }
                 v.remark.text=message;
                 v.remark.transform.rotation=cam.transform.rotation;

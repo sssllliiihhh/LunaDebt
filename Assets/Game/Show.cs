@@ -31,7 +31,7 @@ namespace Luna
         Transform battery;
         Vector3 BatteryLocation => new Vector3(game.beacon % 2 == 0 ? -6 : 6, 1.1f, game.beacon < 2 ? -7 : 7);
 
-        bool InReach => game.beacon >= 0 && Vector3.Distance(BatteryLocation, new Vector3(Me.x, 1.1f, Me.z)) <= 1.8f;
+        bool InReach => game.CanCollect(Me);
 
         readonly int[] lastTurn = new int[Orbit.X.Length], paid = new int[Orbit.X.Length];
         readonly float[] clock = new float[Orbit.X.Length];
@@ -39,6 +39,25 @@ namespace Luna
         AudioClip click, slide;
         readonly Transform[, ] payout = new Transform[Orbit.X.Length, 7];
         Vector3 Centre(int t) => new Vector3(Orbit.X[t], 1.09f, Orbit.Z[t]);
+        readonly Transform[] tableRoots=new Transform[Orbit.X.Length];
+        readonly TextMesh[,] zoneSigns=new TextMesh[9,2];
+        void GroupStations()
+        {
+            for(int id=0;id<rigs.Length;id++)
+            {
+                var r=rigs[id];
+                void Attach(Transform t){if(t!=null)t.SetParent(tableRoots[id],true);}
+                Attach(r.rotor);Attach(r.ball);
+                foreach(var d in r.dice)Attach(d);
+                foreach(var shadow in r.shadows)Attach(shadow);
+                foreach(var tile in r.cells)if(tile!=null)Attach(tile.transform);
+                foreach(var line in r.lines)Attach(line);
+                for(int j=0;j<7;j++)Attach(payout[id,j]);
+                if(id<20)foreach(var key in pads[id])Attach(key.obj);
+                else Attach(stations[id-20]);
+            }
+            foreach(var runner in runners)runner.SetParent(tableRoots[Derby],true);
+        }
         void SetupShow()
         {
             var pickup = new Hall();
@@ -135,10 +154,10 @@ namespace Luna
             battery.Rotate(0, 60 * Time.deltaTime, 0);
             for (int t = 0; t < rigs.Length; t++)
             {
-                if(t==4) continue;
+                if(t==4 || !game.Available(t)) continue;
                 active=t;
                 int kind=Orbit.Kind(t);
-                if(kind>=7 && !SetSpecial(t))continue;
+
                 Play p = game.tables[t];
                 bool changed = p.turn != lastTurn[t];
                 if (changed)
@@ -322,7 +341,7 @@ namespace Luna
                 float support = .163f * (Mathf.Abs(up.x) + Mathf.Abs(up.y) + Mathf.Abs(up.z));
                 dice[i].SetPositionAndRotation(Centre(active) + new Vector3((i == 0 ? -1 : 1) * (.24f + .13f * travel), height + support, -.61f + travel * (i == 0 ? .81f : .55f)), q);
                 Vector3 pos = dice[i].position;
-                shadows[i].position = new Vector3(pos.x, 1.077f, pos.z);
+                shadows[i].position = new Vector3(pos.x, 1.088f, pos.z);
                 shadows[i].localScale = Vector3.one * (1 - .55f * height);
             }
         }
@@ -374,6 +393,7 @@ namespace Luna
                         if (tr == null)
                         {
                             tr = cards[index] = new GameObject("Card").transform;
+                            tr.SetParent(tableRoots[active],false);
                             tr.gameObject.AddComponent<MeshFilter>();
                             tr.gameObject.AddComponent<MeshRenderer>().sharedMaterial = velvet;
                         }
@@ -386,7 +406,7 @@ namespace Luna
                         tr.gameObject.SetActive(true);
                         float gap = Mathf.Min(.369f, (house ? 1.14f : 1.45f) / Mathf.Max(1, count - 1));
                         float x = (j - (count - 1) * .5f) * gap;
-                        var target = Centre(active) + new Vector3(x - (house ? .155f : 0), j * .012f, house ? .32f : -.34f);
+                        var target = Centre(active) + new Vector3(x - (house ? .155f : 0), j * .027f+.009f, house ? .32f : -.34f);
                         float f = hole ? (hidden ? 0 : Mathf.SmoothStep(0, 1, (t - reveal) / .42f)) : Mathf.SmoothStep(0, 1, u);
                         if(j==0)rig.scoreAnchor[row]=target+Vector3.left*.18f;
                         if(f>.5f)faceUp=j+1;

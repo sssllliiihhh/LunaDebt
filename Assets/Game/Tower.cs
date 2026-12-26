@@ -13,7 +13,57 @@ namespace Luna
         public int Scale => scales[level-1];
         public int MinBet(int table) => (round+4)*Scale*Multiplier(table);
         public int MaxBet(int table) => (500+50*(round-1))*Scale*Multiplier(table)*(level>=4 && Kind(table)==0?2:1);
-        public bool Available(int table) => table>=0 && table<tables.Length && table<19+level;
+        // One roster drives rendering, input, server validation and navigation.
+        public static readonly int[][] Floors={
+            new[]{0,1,2,3,4,8,15,18},
+            new[]{0,4,6,12,13,16,19,20},
+            new[]{0,3,4,7,9,14,17,21},
+            new[]{0,4,5,10,13,16,18,22},
+            new[]{0,3,4,8,9,14,15,19,23},
+            new[]{0,1,4,5,6,11,17,21,24}
+        };
+        public static bool OnFloor(int floor,int table)=>Array.IndexOf(Floors[floor-1],table)>=0;
+        public bool Available(int table)=>OnFloor(level,table);
+        public string RoomName(int room)
+        {
+            if(room==1)return "ЛИФТ";
+            string names="";
+            foreach(int t in Floors[level-1])
+            {
+                if(Floor.Room(X[t],Z[t])!=room)continue;
+                string name=Names[Kind(t)];
+                if(!names.Contains(name))names+=(names.Length==0?"":" / ")+name;
+            }
+            return names.Length==0?"ЛАУНЖ":room==6?"VIP "+names:names;
+        }
+        public static readonly string[] Goods={"ЩИТ","ЧАСЫ","МАГНИТ","КРОССОВКИ","ЧАЕВЫЕ","ТАЛИСМАН","КОШЕЛЁК","ПРУЖИНЫ"};
+        public static readonly string[] Effects={"Вернут ставку\nпри проигрыше","+18 секунд\nк смене","Жетоны ×2\nрадиус 3 м","+25% к скорости\nспринта","Вдвое больше\nза баром","+25% к первой\nприбыли","+120 монет\nсразу","+20% к силе\nпрыжка"};
+        public static readonly int[] Prices={2,2,2,1,2,1,2,1};
+        public int bought;
+        public int Offer(int slot)=>(3*(round-1)+offerOffsets[slot])%Goods.Length;
+        static readonly int[] offerOffsets={0,1,3};
+        public bool Has(int item)=>(bought&(1<<item))!=0;
+        public int TokenValue=>(Has(2)?70:35)*Scale;
+        public int BarTips=>(Has(4)?150:75)*Scale;
+        public bool CanCollect(Guest g)
+        {
+            if(route!=Stop.Casino || beacon<0 || seconds<=0)return false;
+            float dx=g.x-(beacon%2==0?-6:6),dz=g.z-(beacon<2?-7:7);
+            return dx*dx+dz*dz<=(Has(2)?9f:3.24f);
+        }
+        public bool charm;
+        void Purchase(Guest g,int slot)
+        {
+            if(!AtShop(g))return;
+            int item=Offer(slot);
+            if(Has(item) || tickets<Prices[item])return;
+            tickets-=Prices[item];
+            bought|=1<<item;
+            if(item==0)shields++;
+            if(item==1)seconds+=18;
+            if(item==5)charm=true;
+            if(item==6)bank+=120;
+        }
         public static bool AtElevator(Guest g) => Math.Abs(g.x)<2.8f && g.z<-17.75f;
         public bool InPlay => Array.Exists(tables,p=>p.Busy);
         public enum Stop { Home, Outbound, Entrance, Lift, Casino, Descent, Pickup, Return }
@@ -85,7 +135,7 @@ namespace Luna
         public const float BedX=4.42f,BedZ=-5.2f;
         bool Solid(float x,float z)
         {
-            if(route==Stop.Casino)return Floor.Blocked(x,z);
+            if(route==Stop.Casino)return Floor.Blocked(x,z,level);
             float a=Math.Abs(x);
             if(Math.Max(a,Math.Abs(z))>14.25f)return true;
             bool home=route==Stop.Home;
@@ -118,34 +168,60 @@ namespace Luna
         static int XAt(int n)=>n%Side-20;
         static int ZAt(int n)=>n/Side-20;
         static readonly int[] steps={1,-1,Side,-Side};
-        static class Grid { internal static readonly bool[] open=Walkable(); }
-        static bool[] Walkable()
+        static class Grid { internal static readonly bool[][] maps=Array.ConvertAll(new[]{1,2,3,4,5,6},Walkable); }
+        bool[] Open=>Grid.maps[level-1];
+        static bool[] Walkable(int floor)
         {
             var ok=new bool[Nodes];
             for(int n=0;n<Nodes;n++)
-                ok[n]=Math.Abs(XAt(n))<20 && Math.Abs(ZAt(n))<20 && !Floor.Blocked(XAt(n),ZAt(n));
+                ok[n]=Math.Abs(XAt(n))<20 && Math.Abs(ZAt(n))<20 && !Floor.Blocked(XAt(n),ZAt(n),floor);
             return ok;
         }
         int RandomNode()
         {
             int n;
-            do n=roaming.Next(Nodes); while(!Grid.open[n]);
+            do n=roaming.Next(Nodes); while(!Open[n]);
             return n;
         }
         void ResetCrowd()
         {
+            Array.Clear(crowd,0,crowd.Length);
             for(int i=0;i<crowd.Length;i++)
             {
-                int n=RandomNode();
+                int n;
+                do n=RandomNode();while(Occupied(null,n));
                 crowd[i]=new Visitor{x=XAt(n),z=ZAt(n),node=n,next=n,goal=RandomNode()};
             }
         }
         // Route on a shared metre grid. Keep the search buffers off the snapshot path.
         int[] queue, parent;
-        int Step(int from,int to)
+        bool Occupied(Visitor self,int node)
+        {
+            foreach(var v in crowd)
+                if(v!=null && self!=v && (v.node==node || v.next==node ||
+                    (v.amazed && Squared(XAt(node)-v.x,ZAt(node)-v.z)<2.1f)))return true;
+            foreach(var resident in residents)
+                if(resident.table>=0 && (resident.node==node || resident.next==node))return true;
+            return false;
+        }
+        int Step(int from,int to,Visitor self=null)
         {
             if(queue==null){queue=new int[Nodes]; parent=new int[Nodes];}
             Array.Clear(parent,0,Nodes);
+            // Mark the entire reserved route segment so a detour does not oscillate.
+            if(self!=null)
+            {
+                foreach(var v in crowd)
+                {
+                    if(v==null || v==self)continue;
+                    parent[v.node]=parent[v.next]=-1;
+                    if(v.amazed)
+                        for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)
+                            parent[v.node+dx+dz*Side]=-1;
+                }
+                foreach(var r in residents)
+                    if(r.table>=0)parent[r.node]=parent[r.next]=-1;
+            }
             parent[from]=from;
             queue[0]=from;
             int count=1;
@@ -160,7 +236,7 @@ namespace Luna
                 foreach(int d in steps)
                 {
                     int k=n+d;
-                    if(!Grid.open[k] || parent[k]!=0)continue;
+                    if(!Open[k] || parent[k]!=0)continue;
                     parent[k]=n;
                     queue[count++]=k;
                 }
@@ -192,12 +268,12 @@ namespace Luna
             int dest=v.node;
             for(int n=0;n<Nodes;n++)
             {
-                if(!Grid.open[n])continue;
+                if(!Open[n])continue;
                 float d=Squared(XAt(n)-g.x,ZAt(n)-g.z);
-                if(d<2.5f || d>10)continue;
+                if(d<3.6f || d>12 || Occupied(v,n))continue;
                 float score=Math.Abs(d-4)+.01f*Squared(XAt(n)-v.x,ZAt(n)-v.z);
                 foreach(var other in crowd)
-                    if(other!=v && other.goal==n)score+=12;
+                    if(other!=v && other.target==v.target && Squared(XAt(n)-XAt(other.goal),ZAt(n)-ZAt(other.goal))<3.9f)score+=30;
                 if(score<best){best=score;dest=n;}
             }
             return dest;
@@ -215,9 +291,9 @@ namespace Luna
                     v.goal=RandomNode();
                 }
                 var g=v.target<0?null:team[v.target];
-                if(g!=null && Squared(v.x-g.x,v.z-g.z)<6.25f)
+                if(g!=null && v.node==v.next && v.node==v.goal && Squared(v.x-g.x,v.z-g.z)<12.1f)
                 {
-                    if(!v.amazed)v.time=4.5f;
+                    if(!v.amazed)v.time=6;
                     v.amazed=true;
                     v.yaw=(float)Math.Atan2(g.x-v.x,g.z-v.z)*57.29578f;
                     continue;
@@ -227,7 +303,8 @@ namespace Luna
                 {
                     if(g!=null)v.goal=Approach(v,g);
                     else if(v.node==v.goal)v.goal=RandomNode();
-                    v.next=Step(v.node,v.goal);
+                    v.next=Step(v.node,v.goal,v);
+                    if(v.next==v.node && g==null)v.goal=RandomNode();
                 }
                 float dx=XAt(v.next)-v.x,dz=ZAt(v.next)-v.z;
                 float length=(float)Math.Sqrt(dx*dx+dz*dz);
@@ -247,23 +324,74 @@ namespace Luna
         }
         public sealed class Resident
         {
-            // 0 asleep, 1 playing dice, 2 visiting the corner shop.
+            // 0 asleep, 1 heading to a game, 2 visiting the corner shop.
             public byte plan,roll,rounds;
-            public float time,indoor;
+            public int table=-1, floor, node, next, goal;
+            public float x,z,yaw,playTime;
+            public int first,second;
+            public bool won;
+            public float time;
             public int seed,purse;
-            public const float ToLift=14,ToTable=6;
-            public void Tick(float dt,Stop route)
+            public const float ToLift=14;
+            public void Tick(float dt,Orbit world,int side)
             {
                 if(plan==0)return;
                 float before=time;
                 time+=dt;
                 if(plan==2){if(time>=6)purse=0;return;}
-                if(route!=Stop.Casino)return;
-                indoor+=Math.Max(0,time-Math.Max(before,ToLift));
-                while(rounds<5 && indoor>=ToTable+1+3*rounds)
+                if(world.route!=Stop.Casino || time<ToLift)return;
+                if(world.level!=floor)
                 {
-                    roll=(byte)new Random(seed^rounds).Next(1,7);
-                    purse+=roll>=4?5:-5;
+                    if(floor!=0 && rounds==5){table=-1;floor=world.level;return;}
+                    floor=world.level;
+                    int count=0;
+                    foreach(int id in Floors[floor-1])
+                    {
+                        int kind=Kind(id);
+                        if(kind<1 || kind>3 || Multiplier(id)>1 || world.residents[1-side].table==id)continue;
+                        if(world.rng.Next(++count)==0)table=id;
+                    }
+                    node=next=(20-18)*Side+19+2*side;
+                    x=XAt(node);z=ZAt(node);
+                    goal=((int)Z[table]+18)*Side+20+(int)X[table];
+                }
+                if(table<0)return;
+                float remaining=Math.Max(0,time-Math.Max(before,ToLift));
+                while(remaining>0 && node!=goal)
+                {
+                    if(node==next)next=world.Step(node,goal);
+                    if(node==next)return;
+                    float dx=XAt(next)-x,dz=ZAt(next)-z;
+                    float distance=(float)Math.Sqrt(dx*dx+dz*dz);
+                    yaw=(float)Math.Atan2(dx,dz)*57.29578f;
+                    if(distance>remaining*3.6f){x+=dx*remaining*3.6f/distance;z+=dz*remaining*3.6f/distance;return;}
+                    node=next;x=XAt(node);z=ZAt(node);remaining-=distance/3.6f;
+                }
+                yaw=0;
+                playTime+=remaining;
+                while(rounds<5 && playTime>=1+3*rounds)
+                {
+                    var random=new Random(seed^rounds);
+                    roll=(byte)random.Next(1,7);
+                    if(Kind(table)==1)
+                    {
+                        int Hand()
+                        {
+                            string cards="";
+                            while(Score(cards)<17)cards+="A23456789TJQK"[random.Next(13)];
+                            return Score(cards);
+                        }
+                        first=Hand();second=Hand();
+                        won=first<=21 && (second>21 || first>second);
+                        if(first!=second || first>21)purse+=won?5:-5;
+                    }
+                    else if(Kind(table)==2)
+                    {
+                        first=random.Next(6);second=random.Next(6);
+                        won=first==second || first==roll-1 || second==roll-1;
+                        purse+=won?5:-5;
+                    }
+                    else {won=roll>=4;purse+=won?5:-5;}
                     rounds++;
                 }
             }
@@ -272,8 +400,10 @@ namespace Luna
         {
             foreach(var a in residents)
             {
-                w.Write(a.plan);w.Write(a.time);w.Write(a.indoor);w.Write(a.roll);w.Write(a.rounds);w.Write(a.purse);
+                w.Write(a.plan);w.Write(a.time);w.Write(a.roll);w.Write(a.rounds);w.Write(a.purse);
+                w.Write(a.table);w.Write(a.x);w.Write(a.z);w.Write(a.yaw);w.Write(a.playTime);w.Write(a.first);w.Write(a.second);w.Write(a.won);
             }
+            w.Write(bought);w.Write(charm);
             w.Write(level); w.Write(jackpot);w.Write((byte)route);w.Write(trip);w.Write(boarding);w.Write(destination);
             foreach(var v in crowd)
             {
@@ -286,8 +416,10 @@ namespace Luna
         {
             foreach(var a in residents)
             {
-                a.plan=r.ReadByte();a.time=r.ReadSingle();a.indoor=r.ReadSingle();a.roll=r.ReadByte();a.rounds=r.ReadByte();a.purse=r.ReadInt32();
+                a.plan=r.ReadByte();a.time=r.ReadSingle();a.roll=r.ReadByte();a.rounds=r.ReadByte();a.purse=r.ReadInt32();
+                a.table=r.ReadInt32();a.x=r.ReadSingle();a.z=r.ReadSingle();a.yaw=r.ReadSingle();a.playTime=r.ReadSingle();a.first=r.ReadInt32();a.second=r.ReadInt32();a.won=r.ReadBoolean();
             }
+            bought=r.ReadInt32();charm=r.ReadBoolean();
             level=r.ReadInt32();jackpot=r.ReadInt32();route=(Stop)r.ReadByte();trip=r.ReadSingle();boarding=r.ReadSingle();destination=r.ReadInt32();
             for(int i=0;i<crowd.Length;i++)
                 if(r.ReadBoolean()) crowd[i]=new Visitor{x=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),target=r.ReadInt32(),amazed=r.ReadBoolean()};

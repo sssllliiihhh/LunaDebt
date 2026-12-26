@@ -6,7 +6,7 @@ namespace Luna
     public partial class Hall
     {
         const int Brass=0xa46830, Wine=0x571829, Oak=0x34191b, Light=0xffdf9a, Marble=0x967462;
-        public void Construct()
+        public void Construct(bool includeTables=true)
         {
             Box(P(0,-.1f,0),42,.2f,42,Wine);
             Box(P(0,7.1f,0),42,.2f,42,0x24151b);
@@ -73,7 +73,7 @@ namespace Luna
                 Box(P(i*.34f,1+n*.157f,20.45f),.32f,n*.314f,.14f,Ink);
                 for(int j=0;j<n;j++) if((i+j)%3!=0) Box(P(i*.34f,1.1f+j*.31f,20.35f),.14f,.086f,.02f,Gold);
             }
-            for(int i=0;i<Orbit.X.Length;i++)Station(i);
+            if(includeTables)for(int i=0;i<Orbit.X.Length;i++)Station(i);
         }
 
         void Wall(V p,float w,float d)

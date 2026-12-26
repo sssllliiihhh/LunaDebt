@@ -142,18 +142,24 @@ namespace Luna
             cam.gameObject.AddComponent<AudioListener>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Tone(0x100d2a);
-            cam.nearClipPlane = .04f;
+            cam.nearClipPlane = .105f;
             cam.farClipPlane = 50;
             cam.fieldOfView = 65;
             velvet = new Material(Resources.Load<Shader>("Velvet"));
             var h = new Hall();
-            h.Construct();
+            h.Construct(false);
+            for(int t=0;t<tableRoots.Length;t++)
+            {
+                var station=new Hall();
+                station.Station(t);
+                tableRoots[t]=MeshObject("Station "+t,station);
+            }
             MeshObject("Grand Royale", h);
             signFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             lettering = new Material(Resources.Load<Shader>("SignLettering"));
             RefreshAtlas(signFont);
             Font.textureRebuilt += RefreshAtlas;
-            void Sign(string text,float x,float z,float angle,float y=5.39f)
+            TextMesh Sign(string text,float x,float z,float angle,float y=5.39f)
             {
                 var sign=new GameObject(text).AddComponent<TextMesh>();
                 sign.transform.SetPositionAndRotation(new Vector3(x,y,z),Quaternion.Euler(0,angle,0));
@@ -165,13 +171,14 @@ namespace Luna
                 sign.characterSize=.071f;
                 sign.color=Tone(0xffd891);
                 sign.text=text;
+                return sign;
             }
             for(int i=0;i<9;i++)
             {
                 if(i==1)continue;
                 float x=(i%3-1)*14,z=(i/3-1)*15;
-                Sign(Floor.Rooms[i],x,z-.11f,0,3.88f);
-                Sign(Floor.Rooms[i],x,z+.11f,180,3.88f);
+                zoneSigns[i,0]=Sign(Floor.Rooms[i],x,z-.134f,0,3.88f);
+                zoneSigns[i,1]=Sign(Floor.Rooms[i],x,z+.134f,180,3.88f);
             }
             Sign("Л И Ф Т",0,-19.6f,180,3.62f);
             BuildRegister();
@@ -185,6 +192,7 @@ namespace Luna
             BuildHands();
             BuildJourney();
             BuildSpecials();
+            GroupStations();
             SetupAudio();
 #if UNITY_EDITOR || (DEVELOPMENT_BUILD && UNITY_STANDALONE)
             RunCaptureIfRequested();
@@ -362,6 +370,15 @@ namespace Luna
                 wire.Action(action,stake);
         }
 
+        void Interact()
+        {
+            if(Inside && !atTable && InReach){Act(81);return;}
+            int resident=game.NearResident(Me);
+            if(resident>=0)Act(95+resident);
+            else if(game.AtCar(Me))Act(Me.seated?85:80);
+            else if(Inside && game.Available(Orbit.Near(Me.x,Me.z,game.level)))atTable=!atTable;
+        }
+
         void Touches()
         {
             pad = Vector2.zero;
@@ -502,15 +519,10 @@ namespace Luna
             bool run=!atTable && watch<0 && (sprintButton || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
             if(run!=fast){fast=run;Act(run?93:94);}
             if(!atTable && watch<0 && Input.GetKeyDown(KeyCode.Space))Act(91);
-            if(Input.GetKeyDown(KeyCode.E) && watch<0)
-            {
-                if(game.NearResident(Me)>=0)Act(95+game.NearResident(Me));
-                else if(game.AtCar(Me))Act(Me.seated?85:80);
-                else if(Inside && game.Available(Orbit.Near(Me.x,Me.z)))atTable=!atTable;
-            }
+            if(Input.GetKeyDown(KeyCode.E) && watch<0)Interact();
             var focus = watch < 0 ? Me : game.team[watch];
             float blend = 1 - Mathf.Exp(-19 * Time.deltaTime);
-            int near = Inside?Orbit.Near(focus.x, focus.z):-1;
+            int near = Inside?Orbit.Near(focus.x, focus.z,game.level):-1;
             if(!game.Available(near))near=-1;
             if (atTable && near < 0)
                 atTable = false;
