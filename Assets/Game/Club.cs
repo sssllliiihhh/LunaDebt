@@ -504,7 +504,8 @@ namespace Luna
             if(!atTable && watch<0 && Input.GetKeyDown(KeyCode.Space))Act(91);
             if(Input.GetKeyDown(KeyCode.E) && watch<0)
             {
-                if(game.AtCar(Me))Act(Me.seated?85:80);
+                if(game.NearResident(Me)>=0)Act(95+game.NearResident(Me));
+                else if(game.AtCar(Me))Act(Me.seated?85:80);
                 else if(Inside && game.Available(Orbit.Near(Me.x,Me.z)))atTable=!atTable;
             }
             var focus = watch < 0 ? Me : game.team[watch];

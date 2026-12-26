@@ -199,6 +199,28 @@ class Check
             Is(runner.z>9.5f && runner.z<9.8f);
         }
         Console.WriteLine("PASS sprint around both sides, rear collision and interaction limits");
+        int scenarios=0;
+        for(int seed=0;seed<30 && scenarios!=3;seed++)
+        {
+            var group=new Orbit(seed);group.Add();group.Add();group.Start(0);
+            var donor=group.team[0];
+            donor.x=0;donor.z=4;group.Action(0,80,0);group.Tick(6);group.Tick(5);
+            group.Action(0,96,0);Is(group.bank==1000);
+            donor.x=3;donor.z=10;group.team[1].x=3;group.team[1].z=10;
+            group.bank=24;group.Action(0,96,0);Is(group.bank==24);
+            group.bank=1000;group.Action(0,96,0);group.Action(1,96,0);
+            Is(group.bank==975);
+            var a=group.residents[1];Is(a.plan==1 || a.plan==2);
+            scenarios|=a.plan;
+            group.Tick(15);donor.x=0;donor.z=5;group.Action(0,70,0);group.Tick(3);
+            for(int k=0;k<240;k++)group.Tick(.1f);
+            var clone=Orbit.Read(group.Pack()).residents[1];
+            Is(clone.plan==a.plan && clone.purse==a.purse && clone.time==a.time && clone.roll==a.roll);
+            if(a.plan==1)Is(a.rounds==5 && a.roll>=1 && a.roll<=6 && a.purse<=50);
+            else Is(a.purse==0 && a.rounds==0);
+        }
+        Is(scenarios==3);
+        Console.WriteLine("PASS gifts, proximity, double spending, both NPC paths and snapshots");
         var days=new Orbit(87);
         days.Add(); days.Start(0,true);
         var walker=days.team[0];

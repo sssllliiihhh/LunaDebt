@@ -234,6 +234,17 @@ namespace Luna
                     if(game.AtShop(Me))hint="Запас времени   "+Mathf.RoundToInt(game.seconds)+" с    •    Щиты   "+game.shields;
                     if(game.boarding>0)hint="Отправление через "+Mathf.CeilToInt(game.boarding)+" с   •   "+game.Boarded+" / "+game.Count;
                     else if(Me.seated)hint="В машине   •   Ждём команду";
+                    int resident=game.NearResident(Me);
+                    if(resident>=0 && !Me.seated)
+                    {
+                        var r=game.residents[resident];
+                        if(r.plan==0)
+                        {
+                            hint=game.bank>=Orbit.Gift?"Из общего банка  •  Один раз за день":"В общем банке мало денег";
+                            if(game.bank>=Orbit.Gift && Btn(mid-148,403,296,(Application.isMobilePlatform?"":"E   /   ")+"ДАТЬ "+Orbit.Gift+" МОНЕТ",teal,55))Act(95+resident);
+                        }
+                        else hint=r.plan==1?"Отправился играть в кости":r.time<10?"Пошёл в магазин":"Вернулся с бутылкой";
+                    }
                     Rounded(mid-227,473,454,40,10,navy);
                     Text(mid-225,473,450,40,hint,16,gold);
                     if(game.AtShop(Me))

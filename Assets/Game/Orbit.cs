@@ -148,6 +148,7 @@ namespace Luna
                 tickets = 3;
             }
 
+            for(int i=0;i<2;i++) residents[i]=new Resident();
             shields = progress = 0;
             task = rng.Next(6);
             if(task>=4)task++;
@@ -228,6 +229,7 @@ namespace Luna
                     if(g.height<=0)g.height=g.velocity=0;
                 }
             }
+            foreach(var r in residents)r.Tick(dt,route);
             if(route!=Stop.Casino){Journey(dt);return;}
             TickCrowd(dt);
             bonus -= dt;
@@ -367,6 +369,19 @@ namespace Luna
                 return;
             }
             if(g.seated)return;
+            if(choice==95 || choice==96)
+            {
+                int i=choice-95;
+                if(NearResident(g)==i && bank>=Gift && residents[i].plan==0)
+                {
+                    bank-=Gift;
+                    var r=residents[i];
+                    r.plan=(byte)(route==Stop.Pickup?2:rng.Next(1,3));
+                    r.seed=rng.Next();
+                    r.purse=Gift;
+                }
+                return;
+            }
             if(choice==91)
             {
                 if(g.height==0 && g.velocity==0)g.velocity=6.4f;

@@ -237,8 +237,43 @@ namespace Luna
                 else {v.x+=speed*dx/length;v.z+=speed*dz/length;}
             }
         }
+        public const int Gift=25;
+        public readonly Resident[] residents={new Resident(),new Resident()};
+        public int NearResident(Guest g)
+        {
+            if(route!=Stop.Entrance && route!=Stop.Pickup)return -1;
+            float dx=Math.Max(0,Math.Abs(Math.Abs(g.x)-3)-1.12f),dz=g.z-8.56f;
+            return g.z>7.76f && Math.Abs(g.x)>1 && dx*dx+dz*dz<7.84f?(g.x<0?0:1):-1;
+        }
+        public sealed class Resident
+        {
+            // 0 asleep, 1 playing dice, 2 visiting the corner shop.
+            public byte plan,roll,rounds;
+            public float time,indoor;
+            public int seed,purse;
+            public const float ToLift=14,ToTable=6;
+            public void Tick(float dt,Stop route)
+            {
+                if(plan==0)return;
+                float before=time;
+                time+=dt;
+                if(plan==2){if(time>=6)purse=0;return;}
+                if(route!=Stop.Casino)return;
+                indoor+=Math.Max(0,time-Math.Max(before,ToLift));
+                while(rounds<5 && indoor>=ToTable+1+3*rounds)
+                {
+                    roll=(byte)new Random(seed^rounds).Next(1,7);
+                    purse+=roll>=4?5:-5;
+                    rounds++;
+                }
+            }
+        }
         void WriteFloor(BinaryWriter w)
         {
+            foreach(var a in residents)
+            {
+                w.Write(a.plan);w.Write(a.time);w.Write(a.indoor);w.Write(a.roll);w.Write(a.rounds);w.Write(a.purse);
+            }
             w.Write(level); w.Write(jackpot);w.Write((byte)route);w.Write(trip);w.Write(boarding);w.Write(destination);
             foreach(var v in crowd)
             {
@@ -249,6 +284,10 @@ namespace Luna
         }
         void ReadFloor(BinaryReader r)
         {
+            foreach(var a in residents)
+            {
+                a.plan=r.ReadByte();a.time=r.ReadSingle();a.indoor=r.ReadSingle();a.roll=r.ReadByte();a.rounds=r.ReadByte();a.purse=r.ReadInt32();
+            }
             level=r.ReadInt32();jackpot=r.ReadInt32();route=(Stop)r.ReadByte();trip=r.ReadSingle();boarding=r.ReadSingle();destination=r.ReadInt32();
             for(int i=0;i<crowd.Length;i++)
                 if(r.ReadBoolean()) crowd[i]=new Visitor{x=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),target=r.ReadInt32(),amazed=r.ReadBoolean()};
