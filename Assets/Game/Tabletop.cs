@@ -181,7 +181,7 @@ namespace Luna
             downKey=k;keyRelease=Time.time+.135f;
             k.obj.position=k.rest+k.obj.forward*.026f;
             AudioSource.PlayClipAtPoint(click,k.obj.position,.7f);
-            handTap=Time.time;
+            Reach(k.rest-k.obj.forward*.053f);
             int f=k.action,kind=Orbit.Kind(id);
             if(Me.stake>0)
             {

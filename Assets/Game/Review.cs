@@ -167,6 +167,7 @@ namespace Luna
                     if(FindPad(table,new Ray(cam.transform.position,button.rest-cam.transform.position))!=button)
                         Debug.LogError("Button aim failed "+table);
                     PressPad(table,button);
+                    if(table==2)yield return SaveFrame("Touch",.12f);
                 }
                 if (table < 4)
                 {
