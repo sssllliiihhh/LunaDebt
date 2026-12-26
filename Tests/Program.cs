@@ -201,8 +201,8 @@ class Check
             Is(runner.z>9.5f && runner.z<9.8f);
         }
         Console.WriteLine("PASS sprint around both sides, rear collision and interaction limits");
-        int scenarios=0;
-        for(int seed=0;seed<30 && scenarios!=3;seed++)
+        int scenarios=0,pairs=0;
+        for(int seed=0;seed<100 && pairs!=15;seed++)
         {
             var group=new Orbit(seed);group.Add();group.Add();group.Start(0);
             var donor=group.team[0];
@@ -214,6 +214,10 @@ class Check
             Is(group.bank==975);
             var a=group.residents[1];Is(a.plan==1 || a.plan==2);
             scenarios|=a.plan;
+            donor.x=-3;group.Action(0,95,0);
+            int other=group.residents[0].plan;
+            Is(other==1 || other==2);
+            pairs|=1<<((other-1)*2+a.plan-1);
             group.Tick(15);donor.x=0;donor.z=5;group.Action(0,70,0);group.Tick(3);
             for(int k=0;k<400;k++)group.Tick(.1f);
             var clone=Orbit.Read(group.Pack()).residents[1];
@@ -221,7 +225,7 @@ class Check
             if(a.plan==1)Is(a.rounds==5 && a.roll>=1 && a.roll<=6 && a.purse<=50);
             else Is(a.purse==0 && a.rounds==0);
         }
-        Is(scenarios==3);
+        Is(scenarios==3 && pairs==15);
         Console.WriteLine("PASS gifts, proximity, double spending, both NPC paths and snapshots");
         var market=new Orbit(88);market.Add();market.Start(0,true);
         var buyer=market.team[0];buyer.x=-3;buyer.z=-2;
@@ -251,7 +255,14 @@ class Check
         var paid=buffs.tables[0];
         Is(paid.free && paid.gross>=20 && !member.Owns(Orbit.Coin) && buffs.bank==0);
         buffs.Tick(5);Is(buffs.bank==paid.gross-20);
-        buffs.seconds=11;buffs.Tick(2);Is(!buffs.rewind && buffs.seconds==39);
+        buffs.bank=731;buffs.Tick(.75f);
+        buffs.bank=1540;buffs.shift=200;buffs.Tick(58);
+        buffs.Action(0,0,20);Is(buffs.tables[0].Busy);
+        buffs.seconds=11;buffs.Tick(1.5f);
+        Is(!buffs.rewind && buffs.seconds==69.5f && buffs.bank==731 && !buffs.tables[0].Busy);
+        Is(Orbit.Read(buffs.Pack()).bank==731);
+        buffs.Tick(5);Is(buffs.bank==731);
+        buffs.seconds=11;buffs.Tick(2);Is(buffs.seconds==9);
         member.perks=(1<<Orbit.Profit)|(1<<Orbit.Insurance);
         for(int k=0;k<24;k++){
             int who=k%2;

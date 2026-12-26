@@ -199,7 +199,7 @@ namespace Luna
                 Text(width - 185, 114, 171, 25, "КОД  " + code, 15);
             }
 
-            if(game.rewindNotice>0)Text(mid-158,105,316,34,"ОТМОТКА   +30 С",18,teal);
+            if(game.rewindNotice>0)Text(mid-158,105,316,34,"ОТМОТКА   +60 С   •   БАНК "+game.bank,16,teal);
             if(Inside && watch<0)
             {
                 float gx=mid+105;

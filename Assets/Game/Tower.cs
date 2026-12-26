@@ -39,7 +39,7 @@ namespace Luna
         public const int Shield=0,Rewind=1,Coin=2,Profit=3,Insurance=4,Push=5,DoubleWin=6,Series=7;
         public static readonly string[] Goods={"ЩИТ","ОТМОТКА","ФРИБЕТ","ДИВИДЕНДЫ","СТРАХОВКА","НИЧЬЯ","ДУБЛЬ","СЕРИЯ"};
         public static readonly string[] Effects={
-            "Возврат первой\nпроигранной ставки","При 10 с на таймере\nвернёт 30 секунд","Бесплатная ставка\nЛимит от 100",
+            "Возврат первой\nпроигранной ставки","При остатке 10 с\nвремя и банк −1 мин","Бесплатная ставка\nЛимит от 100",
             "+20% к прибыли\nс каждой победы","На 25% меньше\nпотерь со ставок","Ничья в блэкджеке\n+25% от ставки",
             "Удвоит прибыль\nс первой победы","За 3 победы подряд\nот 100 монет"};
         public static readonly int[] Prices={2,2,1,2,2,1,1,2};
@@ -124,6 +124,7 @@ namespace Luna
             trip+=dt;
             if(route==Stop.Lift && trip>=LiftTime)
             {
+                if(rewind && ledger==null)RecordBank();
                 level=destination;
                 for(int i=0;i<tables.Length;i++)tables[i]=new Play();
                 ResetCrowd();

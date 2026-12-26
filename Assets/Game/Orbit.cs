@@ -152,7 +152,7 @@ namespace Luna
             }
 
             for(int i=0;i<2;i++) residents[i]=new Resident();
-            bought=0;rewind=false;rewindNotice=0;
+            ledger=null;elapsed=0;bought=0;rewind=false;rewindNotice=0;
             shields = progress = 0;
             task=rng.Next(3);
             for (int i = 0; i < tables.Length; i++)
@@ -213,6 +213,36 @@ namespace Luna
             g.yaw = yaw % 360;
         }
 
+        // Only the host records balance changes. Casino time excludes rides and timer bonuses.
+        System.Collections.Generic.Queue<(double at,int value)> ledger;
+        double elapsed;
+        int lastRecorded;
+        void RecordBank()
+        {
+            if(ledger==null){ledger=new System.Collections.Generic.Queue<(double,int)>();historicalBank=bank;}
+            else if(bank==lastRecorded)return;
+            ledger.Enqueue((elapsed,bank));
+            lastRecorded=bank;
+        }
+        int historicalBank;
+        void RestoreMinute(float dt)
+        {
+            RecordBank();
+            elapsed+=dt;
+            while(ledger.Count>0 && ledger.Peek().at<=elapsed-60+0.00001)
+                historicalBank=ledger.Dequeue().value;
+            if(seconds>10)return;
+            bank=historicalBank;
+            seconds+=60;rewind=false;rewindNotice=4;ledger=null;
+            // Discard unsettled hands and spinning tables so their payouts cannot leak across the rewind.
+            for(int t=0;t<tables.Length;t++)
+                if(tables[t].Busy)tables[t]=new Play{turn=tables[t].turn+1};
+            foreach(var g in team)if(g!=null)
+            {
+                g.stake=0;g.wait=g.handTime=0;g.table=-1;g.result=g.cards=g.dealer="";
+            }
+        }
+
         public void Tick(float dt)
         {
             if(phase==4 || phase==3)
@@ -239,10 +269,10 @@ namespace Luna
             bonus -= dt;
             seconds -= dt;
             rewindNotice=Math.Max(0,rewindNotice-dt);
-            if(rewind && seconds<=10){seconds+=30;rewind=false;rewindNotice=3;}
+            if(rewind)RestoreMinute(dt);
             shift -= dt;
             charge = Math.Max(0, charge - dt);
-            if (shift <= 0 && seconds>0)
+            if (shift <= 0 && seconds>0 && rewindNotice<4)
             {
                 shift = 30;
                 beacon = rng.Next(4);
@@ -395,8 +425,8 @@ namespace Luna
                 {
                     bank-=Gift;
                     var r=residents[i];
-                    r.plan=(byte)(route==Stop.Pickup?2:rng.Next(1,3));
                     r.seed=rng.Next();
+                    r.plan=(byte)(route==Stop.Pickup?2:1+(r.seed&1));
                     r.purse=Gift;
                 }
                 return;
