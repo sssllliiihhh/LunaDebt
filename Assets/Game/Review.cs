@@ -26,6 +26,11 @@ namespace Luna
             var texture = ScreenCapture.CaptureScreenshotAsTexture();
             if (texture == null)
                 throw new System.Exception("Screenshot unavailable");
+            var pixels=texture.GetPixels32();
+            int magenta=0;
+            for(int k=0;k<pixels.Length;k+=64)
+                if(pixels[k].r>248 && pixels[k].b>248 && pixels[k].g<6)magenta++;
+            if(magenta>pixels.Length/6400) Debug.LogError("Missing shader in "+file);
             string path = Path.Combine(Directory.GetCurrentDirectory(), "Builds", "Captures");
             Directory.CreateDirectory(path);
             File.WriteAllBytes(Path.Combine(path, file + ".png"), texture.EncodeToPNG());
@@ -39,6 +44,16 @@ namespace Luna
             menu = false;
             Begin();
             yield return SaveFrame("02-Hall");
+            Me.z=-19;
+            yield return SaveFrame("Lift");
+            game.round=15;game.phase=2;Begin();
+            yield return SaveFrame("Crown");
+            Me.z=-19;
+            yield return SaveFrame("LiftUnlocked");
+            Act(70);
+            yield return null;
+            game.round=1;game.phase=3;Begin();
+            yield return null;
             float[] xs={0,-14,11,-14,0,14,-14,14};
             float[] zs={-8,-8,-8,10,10,10,-19,-19};
             for(int i=0;i<xs.Length;i++)
@@ -46,6 +61,9 @@ namespace Luna
                 Me.x=xs[i]; Me.z=zs[i]; yaw=i==2?24:0; pitch=-5;
                 yield return SaveFrame("Room-"+i);
             }
+            Me.x=0; Me.z=8; yaw=180; pitch=-14;
+            yield return SaveFrame("Sign-Reverse");
+            yaw=0;
             pitch=5;
             for (int table = 0; table < 5; table++)
             {
@@ -53,11 +71,19 @@ namespace Luna
                 Me.z = Orbit.Z[table] - Orbit.Radius[table] - .6f;
                 atTable = true;
                 yield return SaveFrame("0" + (table + 3) + "-Station");
+                if(table==0)
+                {
+                    Key(8,0); Key(4,0); Key(0,0);
+                    if(stake!=357)Debug.LogError("Register input failed");
+                    yield return SaveFrame("Register");
+                }
+                else stake=20;
                 int before = Me.serial;
                 Act(0);
                 if (table < 4)
                 {
                     var play = game.tables[table];
+                    if(table==0)play.gross=play.bet*2; // deterministic crowd test
                     yield return SaveFrame("0" + (table + 3) + "-Motion", table == 1 ? .61f : play.duration * .43f);
                     while (play.Moving)
                         yield return null;
@@ -77,6 +103,19 @@ namespace Luna
                 if (Me.serial != before + 1)
                     Debug.LogError("Station failed: " + table);
                 yield return SaveFrame("0" + (table + 3) + "-Result");
+                if(table==0)
+                {
+                    atTable=false;
+                    for(int j=0;j<160 && !System.Array.Exists(game.crowd,v=>v.amazed);j++)
+                        yield return new WaitForSeconds(.05f);
+                    var fan=System.Array.Find(game.crowd,v=>v.amazed);
+                    if(fan!=null)
+                    {
+                        yaw=Mathf.Atan2(fan.x-Me.x,fan.z-Me.z)*Mathf.Rad2Deg;
+                        pitch=-12;
+                        yield return SaveFrame("Crowd");
+                    }
+                }
                 yield return new WaitForSeconds(.85f);
             }
 

@@ -24,21 +24,14 @@ namespace Luna
             {
                 walls.Add(new Block(21*side,0,.4f,42));
                 walls.Add(new Block(0,21*side,42,.4f));
-                foreach(int col in new[]{-14,0,14})
-                    foreach(int dir in new[]{-1,1})
-                        walls.Add(new Block(col+dir*4.8f,9*side,4.4f,.44f));
-                foreach(int dir in new[]{-1,1})
-                {
-                    walls.Add(new Block(side*7,dir*5.6f,.44f,6.8f));
-                    walls.Add(new Block(side*7,dir*11,.44f,4));
-                    walls.Add(new Block(side*7,dir*19,.44f,4));
-                }
             }
             walls.Add(new Block(14,17,8,1.3f,1));
             walls.Add(new Block(0,16,5,1.8f,2));
             walls.Add(new Block(-14,-12,9,1.25f,3));
             walls.Add(new Block(4.8f,-13,2,5,4));
             walls.Add(new Block(-5,-16,1.6f,5,5));
+            walls.Add(new Block(-14,-13.12f,7.65f,.7f,6));
+            walls.Add(new Block(0,17.55f,1.6f,1.1f,6));
             return walls;
         }
         public static bool Blocked(float x,float z)

@@ -90,16 +90,16 @@ static class Network
                 throw new Exception("Path blocked at "+o.team[id].x+", "+o.team[id].z);
             }
             Walk(0,0,-6.3f);
-            clients[0].Send(3,new byte[]{0,20});
+            clients[0].Action(0,337);
             for(int i=0;i<15 && o.tables[0].owner<0;i++) o=Next();
-            if(!o.tables[0].Moving || o.bank!=580) throw new Exception("in-flight state");
+            if(!o.tables[0].Moving || o.bank!=263) throw new Exception("in-flight state");
             for(int i=0;i<80 && o.tables[0].Moving;i++) o=Next();
             if(o.team[0].table!=0 || o.bank!=600+o.team[0].delta)throw new Exception("remote bet");
             int paid=o.bank;
             Walk(4,0,-8);
             Walk(4,2.35f,-7);
             Walk(4,2.35f,7);
-            Walk(4,0,11);
+            Walk(4,4,11);
             Walk(4,4,15);
             Walk(4,14,15);
             clients[4].Send(3,new byte[]{80,0});

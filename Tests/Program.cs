@@ -66,8 +66,57 @@ class Check
         Console.WriteLine("PASS table lock, delayed payout, contract, office and disconnect");
     }
 
+    static void Tower()
+    {
+        var game=new Orbit(92);
+        game.Add();game.Add();
+        for(int day=1;day<=18;day++)
+        {
+            game.Start(0);
+            Is(game.round==day && game.level==1+(day-1)/3);
+            var g=game.team[0];
+            g.z=-19;
+            game.Action(0,75,0);
+            Is(game.level==game.Unlocked);
+            if(day==4)
+            {
+                game.Action(0,70,0);
+                Is(game.level==1);
+                g.z=-19;
+                game.Action(0,71,0);
+                Is(game.level==2);
+            }
+            g.x=0;g.z=-6;
+            int bank=game.bank;
+            foreach(int n in new[]{-1,0,game.MinBet(0)-1,game.MaxBet(0)+1,int.MaxValue}) game.Action(0,0,n);
+            Is(game.bank==bank);
+            int sum=337*game.Scale;
+            game.Action(0,0,sum);
+            Is(game.bank==bank-sum && game.tables[0].bet==sum);
+            game.tables[0].gross=sum*2;
+            bool saw=false;
+            for(int i=0;i<280;i++)
+            {
+                game.Tick(.05f);
+                if(Array.Exists(game.crowd,v=>v.amazed && v.target==0))
+                {
+                    saw=Array.Exists(Orbit.Read(game.Pack()).crowd,v=>v.amazed && v.target==0);
+                    break;
+                }
+            }
+            Is(saw && game.bank==bank+sum);
+            g.x=14;g.z=15;game.bank=game.debt;
+            game.Action(0,80,0);
+            Is(game.phase==2);
+        }
+        game.Start(0);
+        Is(game.round==1 && game.level==1);
+        Console.WriteLine("PASS 18 days, elevator, stake bounds, crowd reaction and replay");
+    }
+
     static void Run()
     {
+        Tower();
         View.Save();
         Network.Test();
         SharedRound();
@@ -103,7 +152,7 @@ class Check
                 if (t != 4)
                 {
                     var play = o.tables[t];
-                    Is(play.Moving && o.bank == 600 - 20 * Orbit.Multiplier(t));
+                    Is(play.Moving && o.bank == 600 - 20);
                     var copy = Orbit.Read(o.Pack()).tables[t];
                     Is(copy.a == play.a && copy.b == play.b && copy.c == play.c && copy.cards == play.cards && copy.turn == play.turn);
                     o.shift = 300;

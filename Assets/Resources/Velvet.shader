@@ -5,6 +5,7 @@
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
+ half4 _Carpet;
  struct app {float4 vertex:POSITION; fixed4 color:COLOR;};
  struct v2f {float4 pos:SV_POSITION; half3 col:COLOR; float3 world:TEXCOORD0;};
  v2f vert(app v){
@@ -27,9 +28,9 @@
      float diamond=max(tile.x,tile.y);
      float fade=1-saturate(length(_WorldSpaceCameraPos.xyz-p)*.065);
      float weave=smoothstep(.45,.49,diamond)+.7*(1-smoothstep(.02,.06,abs(length(tile)-.2)));
-     float border=min(abs(edge.x-2.25),abs(edge.y-2.05));
+     float border=min(abs(abs(p.x)-2.25),abs(abs(p.z)-2.05));
      float borderMask=1-smoothstep(.014,.039,min(border,abs(border-.135)));
-     color=lerp(half3(.47,.045,.094),half3(.22,.032,.064),step(2.25,edge.x)*step(2.05,edge.y));
+     color=lerp(_Carpet.rgb,_Carpet.rgb*.47,step(2.25,abs(p.x))*step(2.05,abs(p.z)));
      color+=half3(.23,.107,.045)*weave*fade;
      color=lerp(color,half3(.93,.61,.24),borderMask*.85);
      color*=.67+pool*.77;

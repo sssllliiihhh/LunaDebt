@@ -1,13 +1,13 @@
 ﻿#if UNITY_5_3_OR_NEWER
 using UnityEngine;
 using System.Collections;
-using System.Collections.Concurrent;
+
 
 namespace Luna
 {
     public partial class Club
     {
-        readonly ConcurrentQueue<float[]>[] voices = new ConcurrentQueue<float[]>[6];
+        readonly int[] writeHead=new int[6];
         readonly AudioSource[] speakers = new AudioSource[6];
         AudioClip microphone, win, loss;
         int cursor;
@@ -35,25 +35,14 @@ namespace Luna
         {
             win = Effect(true);
             loss = Effect(false);
-            for (int i = 0; i < 6; i++)
-            {
-                var queue = voices[i] = new ConcurrentQueue<float[]>();
-                int pos = 320;
-                float[] block = null;
-                var source = speakers[i] = gameObject.AddComponent<AudioSource>();
-                source.loop = true;
-                source.spatialBlend = 0;
-                source.clip = AudioClip.Create("Comms", 8000, 1, 8000, true, samples =>
-                {
-                    for (int j = 0; j < samples.Length; j++)
-                    {
-                        if (pos >= 320 && queue.TryDequeue(out block))
-                            pos = 0;
-                        samples[j] = pos < 320 ? block[pos++] : 0;
-                    }
-                });
-                source.Play();
-            }
+        }
+
+        void StartSpeaker(int i)
+        {
+            var source=speakers[i]=gameObject.AddComponent<AudioSource>();
+            source.loop=true;
+            source.spatialBlend=0;
+            source.clip=AudioClip.Create("Comms",8000,1,8000,false);
         }
 
 #if UNITY_IOS && !UNITY_EDITOR
@@ -97,12 +86,20 @@ namespace Luna
         void ReceiveVoice(byte[] data)
         {
             int i = data[0] - 10;
-            if (data.Length != 641 || voices[i].Count > 8)
-                return;
+            if(data.Length!=641 || i<0 || i>=6)return;
+            if(speakers[i]==null)StartSpeaker(i);
+            var source=speakers[i];
+            int ahead=(writeHead[i]-source.timeSamples+8000)%8000;
+            if(!source.isPlaying || ahead<80 || ahead>4000)
+                writeHead[i]=(source.timeSamples+800)%8000;
+            else if(ahead>2880)return;
             var samples = new float[320];
             for (int k = 0; k < 320; k++)
                 samples[k] = (short)(data[k * 2 + 1] | data[k * 2 + 2] << 8) / 32768f;
-            voices[i].Enqueue(samples);
+            source.clip.SetData(samples,writeHead[i]);
+            writeHead[i]=(writeHead[i]+320)%8000;
+            source.clip.SetData(silence,writeHead[i]);
+            if(!source.isPlaying)source.Play();
         }
 
         IEnumerator Unmute()
@@ -147,6 +144,21 @@ namespace Luna
             pending = miked = false;
         }
 
+        static readonly float[] silence=new float[4000];
+
+        void OnDisable()
+        {
+            foreach(var source in speakers)
+                if(source!=null)
+                {
+                    source.Stop();
+                    var clip=source.clip;
+                    source.clip=null;
+                    if(clip!=null)Destroy(clip);
+                    Destroy(source);
+                }
+        }
+
         void OnApplicationPause(bool paused)
         {
             if (paused)
@@ -155,6 +167,9 @@ namespace Luna
 
         void VoiceUpdate()
         {
+            foreach(var source in speakers)
+                if(source!=null && source.isPlaying && (source.timeSamples-writeHead[System.Array.IndexOf(speakers,source)]+8000)%8000<3800)
+                    source.Pause();
             if (!miked || wire == null)
                 return;
             int now = Microphone.GetPosition(null);
@@ -187,4 +202,3 @@ namespace Luna
     }
 }
 #endif
-

@@ -100,6 +100,14 @@ namespace Luna
             }
         }
 
+        public void Action(int choice,int amount)
+        {
+            var data=new byte[5];
+            data[0]=(byte)choice;
+            Buffer.BlockCopy(BitConverter.GetBytes(amount),0,data,1,4);
+            Send(3,data);
+        }
+
         public void Input(float x, float z, float yaw)
         {
             var b = new byte[12];

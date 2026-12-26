@@ -87,6 +87,9 @@ public sealed class Hub
                     p.yaw = BitConverter.ToSingle(b, 9);
                     p.quiet = 0;
                     break;
+                case 3 when b.Length == 6:
+                    game.Action(p.id,b[1],BitConverter.ToInt32(b,2));
+                    break;
                 case 3 when b.Length == 3:
                     game.Action(p.id, b[1], b[2]);
                     break;

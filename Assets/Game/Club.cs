@@ -18,7 +18,14 @@ namespace Luna
         int left = -1, right = -1;
         Vector3 eye;
         Camera cam;
-        Material velvet;
+        Material velvet, lettering;
+        Font signFont;
+
+        void RefreshAtlas(Font font)
+        {
+            if (font == signFont && lettering != null)
+                lettering.mainTexture = font.material.mainTexture;
+        }
         readonly Transform[] actors = new Transform[6], arms = new Transform[6], boots = new Transform[12];
         readonly int[] seen = new int[6];
         readonly float[] walk = new float[6];
@@ -139,13 +146,16 @@ namespace Luna
             var h = new Hall();
             h.Construct();
             MeshObject("Grand Royale", h);
-            var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            signFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            lettering = new Material(Resources.Load<Shader>("SignLettering"));
+            RefreshAtlas(signFont);
+            Font.textureRebuilt += RefreshAtlas;
             void Sign(string text,float x,float z,float angle,float y=5.39f)
             {
                 var sign=new GameObject(text).AddComponent<TextMesh>();
                 sign.transform.SetPositionAndRotation(new Vector3(x,y,z),Quaternion.Euler(0,angle,0));
-                sign.font=font;
-                sign.GetComponent<MeshRenderer>().sharedMaterial=font.material;
+                sign.font=signFont;
+                sign.GetComponent<MeshRenderer>().sharedMaterial=lettering;
                 sign.alignment=TextAlignment.Center;
                 sign.anchor=TextAnchor.MiddleCenter;
                 sign.fontSize=84;
@@ -153,22 +163,17 @@ namespace Luna
                 sign.color=Tone(0xffd891);
                 sign.text=text;
             }
-            for(int col=0;col<3;col++)
+            for(int i=0;i<9;i++)
             {
-                float x=(col-1)*14;
-                Sign(Floor.Rooms[col+6],x,8.67f,0);
-                Sign(Floor.Rooms[col],x,-8.67f,180);
-                Sign(col==1?"G R A N D   R O Y A L E":Floor.Rooms[col+3],x,-9.33f,0);
-                Sign(Floor.Rooms[col+3],x,9.33f,180);
+                if(i==1)continue;
+                float x=(i%3-1)*14,z=(i/3-1)*15;
+                Sign(Floor.Rooms[i],x,z-.11f,0,3.88f);
+                Sign(Floor.Rooms[i],x,z+.11f,180,3.88f);
             }
-            for(int row=0;row<3;row++)
-            {
-                float z=(row-1)*15;
-                Sign(Floor.Rooms[row*3],-6.67f,z,-90);
-                Sign(Floor.Rooms[row*3+2],6.67f,z,90);
-                Sign(Floor.Rooms[row*3+1],-7.33f,z,90);
-                Sign(Floor.Rooms[row*3+1],7.33f,z,-90);
-            }
+            Sign("Л И Ф Т",0,-19.6f,180,3.62f);
+            BuildRegister();
+            BuildCrowd();
+            marquee.GetComponent<MeshRenderer>().sharedMaterial=lettering;
             for (int i = 0; i < 6; i++)
                 BuildGuest(i);
             SetupShow();
@@ -212,6 +217,8 @@ namespace Luna
 
         void OnDestroy()
         {
+            Font.textureRebuilt -= RefreshAtlas;
+            if (lettering != null) Destroy(lettering);
             Mute();
             wire?.Dispose();
         }
@@ -258,7 +265,7 @@ namespace Luna
             if (wire == null)
                 game.Action(seat, action, stake);
             else
-                wire.Send(3, new[] { (byte)action, (byte)stake });
+                wire.Action(action,stake);
         }
 
         void Touches()
@@ -319,6 +326,7 @@ namespace Luna
             if (Input.GetKeyDown(KeyCode.F9))
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "Luna-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"));
             Network();
+            UpdateTower();
             AnimateShow();
             if (menu)
             {
@@ -350,6 +358,8 @@ namespace Luna
             if (!playing)
             {
                 playing = true;
+                stake=20*game.Scale;
+                mapOpen=false;
                 watch = -1;
                 atTable = false;
                 pitch = 5;
@@ -419,6 +429,7 @@ namespace Luna
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, glide);
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, rot, close ? glide : blend);
             SetControls(near, close && watch < 0);
+            UpdateCrowd(close,near);
             for (int i = 0; i < 6; i++)
             {
                 var g = game.team[i];

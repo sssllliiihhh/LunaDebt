@@ -13,6 +13,7 @@ namespace Luna
             foreach(var b in Floor.Blocks)
             {
                 V p=P(b.x,0,b.z);
+                if(b.style==6) continue;
                 if(b.style==0) Wall(p,b.w,b.d);
                 else if(b.style==5)
                 {
@@ -45,14 +46,26 @@ namespace Luna
                     }
                 }
             }
-            foreach(int sign in new[]{-1,1})
+            Arch(P(0,0,-20),2.6f,false);
+            Box(P(0,2.05f,-20.52f),4.5f,4.1f,.25f,Brass);
+            for(int j=-1;j<=1;j+=2)
             {
-                foreach(int x in new[]{-14,0,14}) Arch(P(x,0,sign*9),2.6f,false);
-                foreach(int z in new[]{-15,0,15}) Arch(P(sign*7,0,z),z==0?2.2f:2,true);
+                Box(P(1.04f*j,1.96f,-20.33f),2,3.92f,.15f,Oak);
+                for(int k=1;k<=5;k++) Box(P(.31f*k*j,1.96f,-20.22f),.026f,3.92f,.04f,Gold);
             }
             foreach(int x in new[]{-14,0,14})
                 foreach(int z in new[]{-15,0,15})
                     Chandelier(P(x,0,z),x==0 && z==0?2.35f:1.34f);
+            foreach(int x in new[]{-14,0,14})
+                foreach(int z in new[]{-15,0,15})
+                {
+                    if(x==0 && z==-15) continue;
+                    V sign=P(x,3.88f,z);
+                    Box(sign,5.23f,.95f,.16f,Brass);
+                    Box(sign,5.11f,.84f,.18f,Ink);
+                    for(int side=-1;side<=1;side+=2)
+                        Box(sign+P(side*1.86f,1.79f,0),.032f,2.75f,.032f,Gold);
+                }
             // Brass vault door, dial and locking bars
             V vault=P(14,2.53f,20.42f);
             Box(vault,5,5,.42f,Ink);
