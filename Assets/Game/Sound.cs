@@ -91,9 +91,14 @@ namespace Luna
             var source=speakers[i];
             int ahead=(writeHead[i]-source.timeSamples+8000)%8000;
             if(!source.isPlaying || ahead<80 || ahead>4000)
-                writeHead[i]=(source.timeSamples+800)%8000;
+            {
+                // Start from a clean buffer after a pause, including when a seat is reused.
+                source.Stop();
+                source.clip.SetData(emptyVoice,0);
+                writeHead[i]=800;
+            }
             else if(ahead>2880)return;
-            var samples = new float[320];
+            var samples = received;
             for (int k = 0; k < 320; k++)
                 samples[k] = (short)(data[k * 2 + 1] | data[k * 2 + 2] << 8) / 32768f;
             source.clip.SetData(samples,writeHead[i]);
@@ -141,10 +146,12 @@ namespace Luna
                 Destroy(microphone);
             }
 
+            micLevel=micUntil=0;
             pending = miked = false;
         }
 
-        static readonly float[] silence=new float[4000];
+        readonly float[] received=new float[320];
+        static readonly float[] emptyVoice=new float[8000], silence=new float[4000];
 
         void OnDisable()
         {
@@ -167,9 +174,7 @@ namespace Luna
 
         void VoiceUpdate()
         {
-            foreach(var source in speakers)
-                if(source!=null && source.isPlaying && (source.timeSamples-writeHead[System.Array.IndexOf(speakers,source)]+8000)%8000<3800)
-                    source.Pause();
+
             if (!miked || wire == null)
                 return;
             int now = Microphone.GetPosition(null);
@@ -186,6 +191,8 @@ namespace Luna
             {
                 var frame = new float[320];
                 microphone.GetData(frame, cursor);
+                micLevel=SpeechLevel(frame);
+                micUntil=Time.unscaledTime+.065f;
                 byte[] buffer = new byte[640];
                 for (int k = 0; k < 320; k++)
                 {

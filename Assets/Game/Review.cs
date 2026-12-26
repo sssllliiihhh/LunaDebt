@@ -56,6 +56,39 @@ namespace Luna
                 if(game.phase!=1)throw new System.Exception("Room start failed");
                 yield return SaveFrame("LAN-Playing");
                 Debug.Log("Luna LAN host and join passed");
+                using(var quiet=new Wire("127.0.0.1",code))
+                {
+                    until=Time.realtimeSinceStartup+3;
+                    while(game.Count<3 && Time.realtimeSinceStartup<until)yield return null;
+                    if(game.Count!=3)throw new System.Exception("Silent observer failed");
+                    yaw=66;pitch=8;
+                    friend.Input(0,.74f,-125);
+                    quiet.Input(0,0,-90);
+                    yield return new WaitForSecondsRealtime(.32f);
+                    friend.Input(0,0,-125);
+                    yield return SaveFrame("Speech-Quiet",.3f);
+                    // Send synthetic PCM through the same relay as a real microphone.
+                    var packet=new byte[640];
+                    for(int k=0;k<320;k++)
+                    {
+                        short sample=(short)(4800*Mathf.Sin(2*Mathf.PI*6*k/320));
+                        packet[k*2]=(byte)sample;
+                        packet[2*k+1]=(byte)(sample>>8);
+                    }
+                    float peak=0;
+                    for(int frame=0;frame<13;frame++)
+                    {
+                        friend.Send(5,packet);
+                        yield return new WaitForSecondsRealtime(.035f);
+                        peak=Mathf.Max(peak,openness[1]);
+                        if(openness[2]!=0)Debug.LogError("Silent player mouth moved");
+                    }
+                    yield return SaveFrame("Speech-Open",.01f);
+                    yield return SaveFrame("Speech-Pause",.75f);
+                    if(peak<.55f || openness[1]!=0 || openness[2]!=0)
+                        Debug.LogError("Speech animation failed "+peak+" / "+openness[1]+" / "+openness[2]);
+                    else Debug.Log("Speech animation passed, peak "+peak);
+                }
             }
             Exit();
             yield return null;

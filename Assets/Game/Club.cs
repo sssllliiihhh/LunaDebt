@@ -99,10 +99,10 @@ namespace Luna
             h.Ring(V.UnitY * .71f, .275f, 0, .09f, Hall.Dark, 12);
             h.Ring(V.UnitY * 1.09f, .31f, 0, .08f, Hall.Gold, 16);
             h.Box(Hall.P(0, 1.45f, 0), .74f, .57f, .62f, color);
-            h.Box(Hall.P(0, 1.46f, .32f), .67f, .36f, .08f, Hall.Ink);
+            h.Box(Hall.P(0, 1.445f, .32f), .67f, .405f, .08f, Hall.Ink);
             for (int k = -1; k <= 1; k += 2)
             {
-                h.Box(Hall.P(k * .145f, 1.47f, .37f), .062f, .135f, .025f, Hall.Ice);
+                h.Box(Hall.P(k * .145f, 1.505f, .37f), .062f, .135f, .025f, Hall.Ice);
                 h.Box(Hall.P(k * .27f, 1.78f, 0), .13f, .19f, .17f, Hall.Gold);
                 h.Box(Hall.P(k * .39f, 1.46f, 0), .075f, .28f, .27f, Hall.Dark);
             }
@@ -110,6 +110,7 @@ namespace Luna
             h.Box(Hall.P(-.345f, .87f, 0), .14f, .45f, .19f, color);
             h.Box(Hall.P(-.345f, .62f, 0), .17f, .16f, .21f, Hall.Gold);
             actors[id] = MeshObject(calls[id], h);
+            BuildMouth(id);
             var arm = new Hall();
             arm.Box(Hall.P(0, -.22f, 0), .15f, .44f, .19f, color);
             arm.Box(Hall.P(0, -.48f, 0), .17f, .16f, .21f, Hall.Gold);
@@ -290,6 +291,7 @@ namespace Luna
             SetControls(-1, false);
             Mute();
             Disconnect();
+            ResetSpeech();
             seat = watch = -1;
             game = new Orbit();
             if(reason=="" || creating)code="";
@@ -413,6 +415,7 @@ namespace Luna
             if (Input.GetKeyDown(KeyCode.F9))
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "Luna-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"));
             Network();
+            AnimateSpeech();
             UpdateTower();
             AnimateShow();
             if (menu)
