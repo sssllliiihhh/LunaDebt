@@ -12,7 +12,7 @@ namespace Luna
         readonly TcpClient socket;
         readonly BlockingCollection<byte[]> outgoing = new BlockingCollection<byte[]>(64);
         public readonly ConcurrentQueue<byte[]> incoming = new ConcurrentQueue<byte[]>();
-        public volatile bool closed;
+        public volatile bool closed, connected;
         public volatile string error = "";
         public Wire(TcpClient accepted)
         {
@@ -56,6 +56,7 @@ namespace Luna
 
         void Run()
         {
+            connected=true;
             socket.NoDelay = true;
             socket.SendTimeout = 3500;
             socket.ReceiveTimeout = 15000;

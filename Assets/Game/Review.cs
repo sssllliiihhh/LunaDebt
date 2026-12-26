@@ -40,6 +40,25 @@ namespace Luna
         IEnumerator Review()
         {
             yield return SaveFrame("01-Menu");
+            Connect(true);
+            float until=Time.realtimeSinceStartup+10;
+            while(joining && Time.realtimeSinceStartup<until)yield return null;
+            if(menu || code.Length!=6 || local==null)throw new System.Exception("Host failed: "+notice);
+            using(var friend=new Wire(address==""?"127.0.0.1":address,code))
+            {
+                until=Time.realtimeSinceStartup+6;
+                while(game.Count<2 && Time.realtimeSinceStartup<until)yield return null;
+                if(game.Count!=2)throw new System.Exception("Join failed: "+friend.error);
+                yield return SaveFrame("LAN-Lobby");
+                Begin();
+                until=Time.realtimeSinceStartup+6;
+                while(game.phase!=1 && Time.realtimeSinceStartup<until)yield return null;
+                if(game.phase!=1)throw new System.Exception("Room start failed");
+                yield return SaveFrame("LAN-Playing");
+                Debug.Log("Luna LAN host and join passed");
+            }
+            Exit();
+            yield return null;
             seat = game.Add();
             menu = false;
             Begin();

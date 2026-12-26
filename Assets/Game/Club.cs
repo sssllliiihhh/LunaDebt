@@ -12,7 +12,7 @@ namespace Luna
         Wire wire;
         int seat = -1, watch = -1, stake = 20, number = 7;
         bool joining, menu = true, playing, atTable;
-        string host = "127.0.0.1", code = "", notice = "";
+        string host = "", code = "", notice = "";
         float yaw, pitch = 5, sendIn, joinTime;
         Vector2 pad, origin;
         int left = -1, right = -1;
@@ -129,10 +129,12 @@ namespace Luna
 
         void Start()
         {
+            Application.runInBackground=true;
             Application.targetFrameRate = 60;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             host = PlayerPrefs.GetString("host", host);
+            if(host=="127.0.0.1")host="";
             if (Camera.main != null)
                 Camera.main.gameObject.SetActive(false);
             cam = new GameObject("Eye").AddComponent<Camera>();
@@ -190,24 +192,107 @@ namespace Luna
             cam.transform.rotation = Quaternion.Euler(-6, Mathf.Sin(Time.time * .21f) * 6, 0);
         }
 
-        void Connect(bool create)
+        LocalHost local;
+        string address="";
+        bool creating;
+
+        static string LanAddress()
         {
-            notice = "";
-            joining = true;
-            joinTime = Time.time;
-            PlayerPrefs.SetString("host", host.Trim());
-            wire = new Wire(host.Trim(), create ? "" : code.Trim());
+            // Prefer a physical LAN over a VPN that handles the default route.
+            string best="";
+            int score=0;
+            try
+            {
+                foreach(var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if(nic.OperationalStatus!=System.Net.NetworkInformation.OperationalStatus.Up)continue;
+                    string name=(nic.Name+" "+nic.Description).ToLowerInvariant();
+                    var info=nic.GetIPProperties();
+                    foreach(var item in info.UnicastAddresses)
+                    {
+                        var ip=item.Address;
+                        if(ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork || System.Net.IPAddress.IsLoopback(ip))continue;
+                        var bytes=ip.GetAddressBytes();
+                        int rank=bytes[0]==192 && bytes[1]==168 ? 6 : bytes[0]==10 ? 5 : bytes[0]==172 && bytes[1]>=16 && bytes[1]<=31 ? 4 : 0;
+                        if(rank==0)continue;
+                        if(name.Contains("vpn") || name.Contains("tun") || name.Contains("xray") || name.Contains("default switch"))rank-=10;
+                        if(name.Contains("wlan") || nic.NetworkInterfaceType==System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211)rank+=5;
+                        try
+                        {
+                            foreach(var gateway in info.GatewayAddresses)
+                                if(gateway.Address.AddressFamily==ip.AddressFamily && !gateway.Address.Equals(System.Net.IPAddress.Any)){rank+=6;break;}
+                        }
+                        catch(NotImplementedException) {}
+                        if(rank>score){best=ip.ToString();score=rank;}
+                    }
+                }
+            }
+            catch(Exception ex){Debug.LogWarning("LAN interfaces: "+ex.Message);}
+            if(best!="")return best;
+            // Ask the routing table for the outgoing IPv4 interface. No datagram is sent.
+            try
+            {
+                using(var route=new System.Net.Sockets.UdpClient(System.Net.Sockets.AddressFamily.InterNetwork))
+                {
+                    route.Connect(System.Net.IPAddress.Parse("192.0.2.1"),9);
+                    return ((System.Net.IPEndPoint)route.Client.LocalEndPoint).Address.ToString();
+                }
+            }
+            catch(Exception) { return ""; }
+        }
+
+        void Connect(bool create,bool dedicated=false)
+        {
+            if(joining || wire!=null)return;
+            bool here=create && !dedicated;
+            string endpoint=here?"127.0.0.1":host.Trim();
+            if(endpoint.Length==0){notice="Введите IP ведущего";return;}
+            if(!create && (code.Length!=6 || !int.TryParse(code,out int key) || key<100000))
+            {
+                notice="Введите шесть цифр кода комнаты";
+                return;
+            }
+            notice="";
+            creating=create;
+            joining=true;
+            joinTime=Time.realtimeSinceStartup;
+            try
+            {
+                if(here)
+                {
+                    try { local=new LocalHost(); }
+                    catch(System.Net.Sockets.SocketException ex) when(ex.SocketErrorCode==System.Net.Sockets.SocketError.AddressAlreadyInUse)
+                    {
+                        // An existing dedicated server can also create the room.
+                    }
+                }
+                else PlayerPrefs.SetString("host",endpoint);
+                address=endpoint=="127.0.0.1"?LanAddress():endpoint;
+                wire=new Wire(endpoint,create?"":code.Trim());
+            }
+            catch(Exception ex)
+            {
+                Debug.LogWarning(ex.Message);
+                Exit("Не удалось открыть соединение TCP 39714");
+            }
+        }
+
+        void Disconnect()
+        {
+            wire?.Dispose();
+            wire=null;
+            local?.Dispose();
+            local=null;
         }
 
         void Exit(string reason = "")
         {
             SetControls(-1, false);
             Mute();
-            wire?.Dispose();
-            wire = null;
+            Disconnect();
             seat = watch = -1;
             game = new Orbit();
-            code = "";
+            if(reason=="" || creating)code="";
             menu = true;
             joining = playing = atTable = false;
             notice = reason;
@@ -220,16 +305,18 @@ namespace Luna
             Font.textureRebuilt -= RefreshAtlas;
             if (lettering != null) Destroy(lettering);
             Mute();
-            wire?.Dispose();
+            Disconnect();
         }
 
         void Network()
         {
             if (wire == null)
                 return;
-            if (wire.closed || (joining && Time.time - joinTime > 9))
+            if (wire.closed || local?.error!=null || (joining && Time.realtimeSinceStartup - joinTime > 9))
             {
-                Exit("Проверьте адрес, код и свободные места");
+                Debug.LogWarning("LAN: "+(local?.error??wire.error));
+                Exit(!joining?"Связь с ведущим потеряна":creating?"Сервер недоступен. Проверьте порт 39714":
+                    wire.connected?"Неверный код или комната заполнена":"Проверьте IP ведущего и общую сеть Wi-Fi");
                 return;
             }
 

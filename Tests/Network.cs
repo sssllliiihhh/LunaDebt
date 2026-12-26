@@ -20,6 +20,31 @@ static class Network
 
     public static void Test()
     {
+        for(int attempt=0;attempt<3;attempt++)
+        using(var local=new LocalHost())
+        using(var owner=new Wire("127.0.0.1",""))
+        {
+            var codeText=Encoding.ASCII.GetString(Get(owner,1)).Substring(1);
+            if(codeText.Length!=6)throw new Exception("bad room code");
+            using(var invalid=new Wire("127.0.0.1","000000"))
+            {
+                for(int k=0;k<100 && !invalid.closed;k++)Thread.Sleep(10);
+                if(!invalid.closed)throw new Exception("invalid room");
+            }
+            using(var friend=new Wire("127.0.0.1",codeText))
+            {
+                if(Encoding.ASCII.GetString(Get(friend,1))!="1"+codeText)throw new Exception("join");
+                owner.Send(4,Array.Empty<byte>());
+                Orbit state=null;
+                for(int k=0;k<20;k++)
+                {
+                    state=Orbit.Read(Get(friend,6));
+                    if(state.phase==1)break;
+                }
+                if(state.phase!=1 || state.Count!=2)throw new Exception("host start");
+            }
+        }
+        Console.WriteLine("PASS embedded host, invalid code, 2-player start, dispose and rehost x3");
         var hub = new Hub();
         var runner = new Thread(hub.Run)
         {

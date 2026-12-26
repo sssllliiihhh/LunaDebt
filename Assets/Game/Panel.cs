@@ -96,14 +96,20 @@ namespace Luna
                     return;
                 }
 
-                Text(55, 245, 350, 22, "СЕРВЕР В ЛОКАЛЬНОЙ СЕТИ", 13, muted, true);
-                host = GUI.TextField(new Rect(55, 273, 350, 41), host, 90, field);
-                if (Btn(55, 325, 350, "СОЗДАТЬ КОМНАТУ    /    2–6"))
+                if (Btn(55,240,350,"СОЗДАТЬ КОМНАТУ   /   2–6",gold))
+                {
                     Connect(true);
-                code = GUI.TextField(new Rect(55, 382, 140, 46), code, 6, field);
-                if (Btn(205, 382, 200, "ВОЙТИ ПО КОДУ", gold) && code.Length == 6)
-                    Connect(false);
-                Text(46, 440, 370, 46, notice == "" ? "Только виртуальные фишки" : notice, 14, notice == "" ? muted : pink);
+                    return;
+                }
+                Text(55,290,350,26,"IP ВЕДУЩЕГО   /   ОБЩАЯ СЕТЬ WI-FI",13,muted,true);
+                host=GUI.TextField(new Rect(55,319,350,39),host,90,field);
+                GUI.SetNextControlName("roomCode");
+                code=GUI.TextField(new Rect(55,365,140,44),code,6,field);
+                if(code=="" && GUI.GetNameOfFocusedControl()!="roomCode")
+                    Text(55,365,140,44,"КОД",13,muted);
+                if(Btn(205,365,200,"ВОЙТИ ПО КОДУ",tile,44))Connect(false);
+                if(Btn(55,414,350,"СОЗДАТЬ НА СЕРВЕРЕ ПО IP",tile,32))Connect(true,true);
+                Text(46, 447, 370, 46, notice == "" ? "Только виртуальные фишки" : notice, 14, notice == "" ? muted : pink);
                 return;
             }
 
@@ -113,10 +119,12 @@ namespace Luna
             {
                 Panel(mid - 250, 72, 500, 398);
                 Text(mid - 240, 94, 480, 58, game.phase == 0 ? "КОД   " + code : game.phase == 2 ? (game.round==18?"БАШНЯ ПРОЙДЕНА":"ДОЛГ ЗАКРЫТ") : "СМЕНА ОКОНЧЕНА", 34, game.phase == 3 ? pink : teal);
-                Text(mid - 235, 151, 470, 32, game.phase == 0 ? "Один банк на всех   /   5 минут" : "Остаток долга   " + game.debt + "     Банк   " + game.bank, 18);
+                Text(mid - 235, 151, 470, 32, game.phase == 0 ? (address==""?"Узнайте IP в настройках Wi-Fi":"IP   "+address+"     •     "+game.Count+" / 6") : "Остаток долга   " + game.debt + "     Банк   " + game.bank, 18);
                 for (int i = 0; i < 6; i++)
                     if (game.team[i] != null)
                         Text(mid - 210 + i % 3 * 140, 204 + i / 3 * 44, 140, 44, calls[i] + (seat == i ? " •" : ""), 17, colors[i]);
+                if(game.phase==0)
+                    Text(mid-235,282,470,32,local!=null?"Передайте друзьям IP и код. Не закрывайте игру.":"Одна сеть Wi-Fi   /   5 минут",14,muted);
                 if (seat == game.Leader && (wire == null || game.Count >= 2))
                 {
                     if (Btn(mid - 204, 320, 408, game.phase == 2 ? (game.round==18?"НОВАЯ ИГРА":"ДЕНЬ "+(game.round+1)+"   /   "+Orbit.Titles[game.round/3]) : "НАЧАТЬ", teal))
