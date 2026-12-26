@@ -32,28 +32,34 @@ namespace Luna
         void BuildRegister()
         {
             var h=new Hall();
-            h.Box(Hall.P(0,0,0),186,286,22,Hall.Dark);
-            h.Box(Hall.P(0,0,-13),183,281,6,Hall.Gold);
-            h.Box(Hall.P(0,0,-17),178,276,4,0x29212a);
-            h.Box(Hall.P(0,90,-21),160,75,5,0x071a18);
+            h.Cap(196,326,19,-10,16,0x100f20);
+            h.Cap(192,322,17,-13,3,0xbb8748);
+            h.Cap(188,318,16,-16,3,0x191b32);
+            h.Box(Hall.P(0,14,-18),168,1,1,0x655236);
+            var lcd=new Hall();
+            lcd.Cap(168,76,10,-21,5,0x081e23);
             register=MeshObject("Brass register",h,cam.transform);
-            Print(register,"СТАВКА",114,-25,13,gold);
-            amountDisplay=Print(register,"0",89,-25,28,teal);
-            limits=Print(register,"",64,-25,13,cream);
+            MeshObject("Meter",lcd,register).localPosition=new Vector3(0,110,0);
+            Print(register,"СТАВКА",134,-25,12,0x99c9bf);
+            amountDisplay=Print(register,"0",110,-25,30,teal);
+            limits=Print(register,"",84,-25,12,0xb3caca);
             for(int i=0;i<16;i++)
             {
                 var key=new Hall();
-                key.Box(Hall.P(0,0,0),i>=12?42:49,39,8,0x100c15);
-                key.Box(Hall.P(0,2,-5),i>=12?40:47,36,7,i==9?0xa43947:i>=11?Hall.Gold:0xffe2b0);
+                float w=i>=12?39:52;
+                int tint=i==9?0x64293f:i==11?0x584029:i>=12?0x174240:0x343851;
+                key.Cap(w,39,8,-4,5,0x090d1a);
+                key.Cap(w-1,36,7,-7,3,Hall.Shade(tint,1.45f));
+                key.Cap(w-2,34,7,-8,1,tint);
                 keys[i]=MeshObject("Key "+i,key,register);
-                keys[i].localPosition=i<12?new Vector3((i%3-1)*54,23-i/3*44,-25):new Vector3((i-13.5f)*44,-156,-25);
-                Print(keys[i],digits[i],2,-10,i>=12?14:22,i==9?cream:navy);
+                keys[i].localPosition=i<12?new Vector3((i%3-1)*57,46-i/3*44,-25):new Vector3((i-13.5f)*43,-132,-25);
+                Print(keys[i],digits[i],0,-10,i>=12?14:20,i==9?0xff99ad:i==11?gold:i>=12?teal:cream);
             }
             register.gameObject.SetActive(false);
         }
         void SetControls(int id,bool enabled)
         {
-            bool visible=enabled && id>=0 && id!=4 && !game.tables[id].Busy && Me.stake==0 && (Orbit.Multiplier(id)==1 || game.progress>=3);
+            bool visible=enabled && id>=0 && id!=4 && Me.stake==0 && (Orbit.Multiplier(id)==1 || game.progress>=3);
             register.gameObject.SetActive(visible);
             if(!visible){registerId=-1;return;}
             if(id!=registerId)
@@ -67,8 +73,8 @@ namespace Luna
             float px=Mathf.Min(safe.height/540,safe.width/940);
             float distance=.26f;
             float unit=2*distance*Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad*.5f)/Screen.height*px;
-            register.position=cam.ScreenToWorldPoint(new Vector3(safe.x+139*px,safe.center.y-17*px,distance+unit*25));
-            register.localScale=Vector3.one*unit;
+            register.position=cam.ScreenToWorldPoint(new Vector3(safe.x+121*px,safe.center.y-31*px,distance+unit*5));
+            register.localScale=new Vector3(unit,unit,unit*.2f);
             amountDisplay.text=stake.ToString();
             amountDisplay.color=Tone(stake<game.MinBet(id)||stake>game.MaxBet(id)||stake>game.bank?pink:teal);
             for(int i=0;i<keys.Length;i++)
@@ -112,11 +118,11 @@ namespace Luna
             var plane=new Plane(register.forward,register.TransformPoint(0,0,-34));
             if(!plane.Raycast(ray,out float distance))return false;
             Vector3 p=register.InverseTransformPoint(ray.GetPoint(distance));
-            if(Mathf.Abs(p.x)>96 || Mathf.Abs(p.y)>178)return false;
+            if(Mathf.Abs(p.x)>100 || Mathf.Abs(p.y)>162)return false;
             for(int i=0;i<16;i++)
             {
                 Vector3 d=p-keys[i].localPosition;
-                if(Mathf.Abs(d.x)<(i>=12?22:27) && Mathf.Abs(d.y)<22){Key(i,id);break;}
+                if(Mathf.Abs(d.x)<(i>=12?21.5f:28.5f) && Mathf.Abs(d.y)<22){Key(i,id);break;}
             }
             ev.Use();
             return true;

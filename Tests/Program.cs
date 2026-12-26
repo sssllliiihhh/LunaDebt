@@ -115,8 +115,37 @@ class Check
         Console.WriteLine("PASS 18 days, elevator, stake bounds, crowd reaction and replay");
     }
 
+    static void CheckSlots()
+    {
+        for(int bet=5;bet<=500;bet++)
+        {
+            int sum=0;
+            for(int i=0;i<5;i++)sum+=Orbit.LineBet(bet,i);
+            Is(sum==bet);
+        }
+        int[,] rows={{0,0,0},{1,1,1},{2,2,2},{0,1,2},{2,1,0}};
+        int[] place={1,6,36};
+        for(int line=0;line<5;line++)
+        {
+            int sum=0,high=0;
+            for(int n=0;n<216;n++)
+            {
+                var p=new Play{a=n%6*place[rows[line,0]],b=n/6%6*place[rows[line,1]],c=n/36*place[rows[line,2]]};
+                int rate=Orbit.SlotRate(p,line,1);
+                Is(rate==(n%6!=n/6%6?0:n%6==n/36?22:2));
+                sum+=rate;
+                high+=Orbit.SlotRate(p,line,5);
+            }
+            Is(sum==192 && high==240);
+        }
+        Console.WriteLine("PASS 3x3 grid, five paylines, exact stake allocation and base returns");
+    }
+
     static void Run()
     {
+        CheckSlots();
+        Is(Orbit.Score("AT",0)==0 && Orbit.Score("AT",1)==11 && Orbit.Score("AT",2)==21);
+        Is(Orbit.Score("A87",2)==19 && Orbit.Score("A87",3)==16 && Orbit.Score("KQ2",3)==22);
         var days=new Orbit(87);
         days.Add(); days.Start(0,true);
         days.bank=4410;
@@ -176,6 +205,12 @@ class Check
                     Is(play.Moving && o.bank == 600 - 20);
                     var copy = Orbit.Read(o.Pack()).tables[t];
                     Is(copy.a == play.a && copy.b == play.b && copy.c == play.c && copy.cards == play.cards && copy.turn == play.turn);
+                    if(Orbit.Kind(t)==2)
+                    {
+                        int gross=0;
+                        for(int line=0;line<5;line++)gross+=Orbit.LineBet(copy.bet,line)*Orbit.SlotRate(copy,line,o.level);
+                        Is(gross==play.gross);
+                    }
                     o.shift = 300;
                     o.seconds = 300;
                     o.Tick(play.duration + .01f);

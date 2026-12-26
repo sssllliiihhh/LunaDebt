@@ -36,6 +36,16 @@ namespace Luna
         public static readonly float[] Radius = Array.ConvertAll(kinds,k => k==4 ? 1f : k==2 || k==3 ? 1.25f : 1.8f);
         public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","ГОНКИ"};
         public readonly Play[] tables = new Play[X.Length];
+        // One base-six number per column, top symbol in the least significant digit.
+        public static int Symbol(int column,int row) => column/(row==0?1:row==1?6:36)%6;
+        public static int LineRow(int line,int column) => line<3?line:line==3?column:2-column;
+        public static int SlotRate(Play p,int line,int floor)
+        {
+            int left=Symbol(p.a,LineRow(line,0));
+            if(left!=Symbol(p.b,LineRow(line,1)))return 0;
+            return left==Symbol(p.c,LineRow(line,2))?(floor>=5?30:22):2;
+        }
+        public static int LineBet(int bet,int line) => bet/5+(line<bet%5?1:0);
         public int opening, quota;
         public int Balance => bank;
         public const float EndingDuration=10f;
@@ -259,11 +269,12 @@ namespace Luna
         }
 
         public static bool Red(int n) => n > 0 && Array.IndexOf(new[] { 1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36 }, n) >= 0;
-        public static int Score(string cards)
+        public static int Score(string cards,int visible=int.MaxValue)
         {
             int v = 0, a = 0;
             foreach (char c in cards)
             {
+                if(visible--<=0)break;
                 if (c == 'A')
                     a++;
                 v += c == 'A' ? 11 : c >= '2' && c <= '9' ? c - '0' : 10;
@@ -491,18 +502,22 @@ namespace Luna
             }
             else if (kind == 2)
             {
-                int a = rng.Next(6), b = rng.Next(6), c = rng.Next(6);
-                play.a = a;
-                play.b = b;
-                play.c = c;
-                bool triple=a==b && b==c;
-                int reward=bet*(triple ? (level>=5?20:12) : a==b || a==c || b==c ? (a==b?2:1) : 0);
+                play.a=rng.Next(216);
+                play.b=rng.Next(216);
+                play.c=rng.Next(216);
+                int reward=0,hits=0;
+                for(int line=0;line<5;line++)
+                {
+                    int rate=SlotRate(play,line,level);
+                    reward+=LineBet(bet,line)*rate;
+                    if(rate>0)hits++;
+                }
                 if(level==6)
                 {
                     jackpot+=bet/10;
-                    if(triple){reward+=jackpot; jackpot=500*Scale;}
+                    if(SlotRate(play,1,level)>2){reward+=jackpot; jackpot=500*Scale;}
                 }
-                Pay(g,reward,a+"   "+b+"   "+c);
+                Pay(g,reward,"ЛИНИЙ  "+hits+" / 5");
             }
             else
             {

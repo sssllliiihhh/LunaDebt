@@ -8,21 +8,26 @@ namespace Luna
         sealed class Rig
         {
             public Transform rotor, ball;
-            public Transform[] reels=new Transform[3], dice=new Transform[2], shadows=new Transform[2], cards=new Transform[32];
+            public Transform[] dice=new Transform[2], shadows=new Transform[2], cards=new Transform[32];
             public float wheelOrigin, ballOrigin;
-            public float[] origins=new float[3];
+            public readonly MeshFilter[] cells=new MeshFilter[12];
+            public readonly Transform[] lines=new Transform[5];
+            public readonly int[] previous=new int[3];
+            public bool settled;
             public int cardCount;
+            public readonly int[] visibleScore=new int[2];
+            public readonly Vector3[] scoreAnchor=new Vector3[2];
         }
         readonly Rig[] rigs = System.Array.ConvertAll(Orbit.X, _ => new Rig());
         int active;
         Rig rig => rigs[active];
         Transform rotor => rig.rotor;
         Transform ball => rig.ball;
-        Transform[] reels => rig.reels;
+        readonly Mesh[] symbols=new Mesh[6];
         Transform[] dice => rig.dice;
         Transform[] shadows => rig.shadows;
         Transform[] cards => rig.cards;
-        float[] origins => rig.origins;
+
         Transform battery;
         Vector3 BatteryLocation => new Vector3(game.beacon % 2 == 0 ? -6 : 6, 1.1f, game.beacon < 2 ? -7 : 7);
 
@@ -57,15 +62,14 @@ namespace Luna
             Destroy(sphere);
             rig.ball = bead.transform;
             ball.localScale = Vector3.one * .094f;
-            active=2;
-            for (int i = 0; i < 3; i++)
+            for(int i=0;i<6;i++)
             {
-                reels[i] = MeshObject("Drum " + i, Props.Drum());
-                reels[i].position = Centre(2) + new Vector3((i - 1) * .405f, .51f, -.48f);
-                reels[i].localRotation = Quaternion.Euler(-60 * (i + 1), 0, 0);
-                if (i < 2)
-                    rigs[3].dice[i] = MeshObject("Die " + i, Props.Die());
+                var art=MeshObject("Symbol",Props.SymbolTile(i));
+                symbols[i]=art.GetComponent<MeshFilter>().sharedMesh;
+                Destroy(art.gameObject);
             }
+            for(int i=0;i<2;i++)rigs[3].dice[i]=MeshObject("Die "+i,Props.Die());
+            for(int id=0;id<rigs.Length;id++)if(Orbit.Kind(id)==2)BuildReels(id);
 
             var token = new Hall();
             token.Ring(System.Numerics.Vector3.Zero, .085f, 0, .025f, Hall.Gold, 24, Hall.Ice);
@@ -96,12 +100,6 @@ namespace Luna
                     rotor.position=Centre(id)+Vector3.up*.066f;
                     rig.ball=Instantiate(rigs[0].ball);
                 }
-                if(kind==2)
-                    for(int i=0;i<3;i++)
-                    {
-                        reels[i]=Instantiate(rigs[2].reels[i]);
-                        reels[i].position+=Centre(id)-Centre(2);
-                    }
                 if(kind==3)
                     for(int i=0;i<2;i++)
                     {
@@ -145,9 +143,7 @@ namespace Luna
                 if (changed)
                 {
                     lastTurn[t] = p.turn;
-                    if (kind == 2)
-                        for (int j = 0; j < 3; j++)
-                            origins[j] = Mathf.DeltaAngle(0, reels[j].localEulerAngles.x);
+                    if(kind==2)rig.settled=false;
                     if (kind == 0)
                     {
                         rig.wheelOrigin = rotor.eulerAngles.y;
@@ -216,21 +212,68 @@ namespace Luna
             }
         }
 
-        void Spin(Play p, float t, float old)
+        void BuildReels(int id)
         {
-            if (p.owner < 0)
-                return;
-            for (int i = 0; i < 3; i++)
+            var r=rigs[id];
+            for(int i=0;i<12;i++)
             {
-                int value = i == 0 ? p.a : i == 1 ? p.b : p.c;
-                float stop = 1.34f + i * .44f;
-                float u = Mathf.Clamp01(t / stop);
-                float travel = 360 * (3 + i) + Mathf.Repeat(-value * 60 - origins[i], 360);
-                float eased = u < .55f ? u / .775f : 1 - (1 - u) * (1 - u) / .6975f;
-                float wobble = t < stop ? 0 : Mathf.Sin((t - stop) * 42) * Mathf.Exp(-(t - stop) * 19) * 6;
-                reels[i].localRotation = Quaternion.Euler(origins[i] + travel * eased + wobble, 0, 0);
-                if (old < stop && t >= stop)
-                    AudioSource.PlayClipAtPoint(click, reels[i].position, .83f);
+                var cell=new GameObject("Reel tile");
+                cell.AddComponent<MeshRenderer>().sharedMaterial=velvet;
+                r.cells[i]=cell.AddComponent<MeshFilter>();
+            }
+            int[] tones={0x1bcdae,0xfc4171,0x4d86ff,0x932fea,0xff731d};
+            for(int i=0;i<5;i++)
+            {
+                var stripe=new Hall();
+                stripe.Box(Hall.P(.5f,0,0),1,.026f,.003f,tones[i]);
+                stripe.Box(Hall.P(.5f,0,-.003f),1,.006f,.002f,0xffeed1);
+                r.lines[i]=MeshObject("Payline",stripe);
+                r.lines[i].gameObject.SetActive(false);
+            }
+        }
+
+        void Spin(Play p,float t,float old)
+        {
+            if(rig.settled)return;
+            Vector3 origin=Centre(active)+new Vector3(0,.6f,-.8f);
+            bool idle=p.owner<0;
+            for(int i=0;i<3;i++)
+            {
+                int target=idle?(i==0?109:i==1?156:23):i==0?p.a:i==1?p.b:p.c;
+                float stop=1.34f+i*.44f;
+                float u=Mathf.Clamp01(t/stop);
+                int steps=14+i*5;
+                float scroll=steps*(u<.55f?u/.775f:1-(1-u)*(1-u)/.6975f);
+                int whole=Mathf.FloorToInt(scroll);
+                for(int j=-1;j<=2;j++)
+                {
+                    var tile=rig.cells[i*4+j+1];
+                    float row=j+scroll-whole;
+                    float top=Mathf.Max(0,row),bottom=Mathf.Min(3,row+1);
+                    bool visible=bottom>top+.001f;
+                    if(tile.gameObject.activeSelf!=visible)tile.gameObject.SetActive(visible);
+                    if(!visible)continue;
+                    int index=j-whole;
+                    int symbol=index>=0?Orbit.Symbol(rig.previous[i],index):
+                        index+steps<=2?Orbit.Symbol(target,index+steps):(target+i*7-index*5)%6;
+                    tile.sharedMesh=symbols[symbol];
+                    tile.transform.localScale=new Vector3(1,bottom-top,1);
+                    tile.transform.position=origin+new Vector3((i-1)*.4f,(1.5f-(top+bottom)/2)*.3f,0);
+                }
+                if(t>=stop)rig.previous[i]=target;
+                if(!idle && old<stop && t>=stop)AudioSource.PlayClipAtPoint(click,origin,.83f);
+            }
+            rig.settled=idle || t>=p.duration;
+            for(int l=0;l<5;l++)
+            {
+                int rate=rig.settled && !idle?Orbit.SlotRate(p,l,game.level):0;
+                var line=rig.lines[l];
+                line.gameObject.SetActive(rate>0);
+                if(rate==0)continue;
+                float slope=l<3?0:l==3?-.75f:.75f;
+                line.position=origin+new Vector3(-.544f,(1-Orbit.LineRow(l,0))*.3f-.144f*slope,-.02f-l*.009f);
+                line.localRotation=Quaternion.Euler(0,0,Mathf.Atan(slope)*Mathf.Rad2Deg);
+                line.localScale=new Vector3((rate==2?.688f:1.088f)*Mathf.Sqrt(1+slope*slope),1,1);
             }
         }
 
@@ -311,6 +354,7 @@ namespace Luna
                     bool house = row == 1;
                     string hand = house ? p.dealer : p.cards;
                     int count = house ? Mathf.Max(2, hand.Length) : hand.Length;
+                    int faceUp=0;
                     for (int j = 0; j < count; j++)
                     {
                         bool hole = house && j == 1;
@@ -340,11 +384,14 @@ namespace Luna
                         float x = (j - (count - 1) * .5f) * gap;
                         var target = Centre(active) + new Vector3(x - (house ? .155f : 0), j * .012f, house ? .32f : -.34f);
                         float f = hole ? (hidden ? 0 : Mathf.SmoothStep(0, 1, (t - reveal) / .42f)) : Mathf.SmoothStep(0, 1, u);
+                        if(j==0)rig.scoreAnchor[row]=target+Vector3.left*.18f;
+                        if(f>.5f)faceUp=j+1;
                         float arc = .19f * Mathf.Sin(f * Mathf.PI) + .08f * Mathf.Sin(u * Mathf.PI);
                         var dest = Vector3.Lerp(Centre(active) + new Vector3(.843f, .16f, .39f), target, Mathf.SmoothStep(0, 1, u)) + Vector3.up * arc;
                         tr.SetPositionAndRotation(dest, Quaternion.Euler(0, (1 - u) * -23 + x * 6, 180 * (1 - f)));
                         index++;
                     }
+                    rig.visibleScore[row]=Orbit.Score(hand,faceUp);
                 }
             }
 

@@ -507,8 +507,8 @@ namespace Luna
                 int kind=Orbit.Kind(near);
                 if (kind == 2)
                 {
-                    target += new Vector3(0, .41f, -.57f);
-                    destination = target + new Vector3(0, .28f, -1.53f);
+                    target += new Vector3(0, .46f, -.80f);
+                    destination = target + new Vector3(0, .055f, -1.69f);
                     fov = 53;
                 }
                 else if(kind==0)
@@ -531,8 +531,10 @@ namespace Luna
                 }
                 else if (kind == 4)
                 {
-                    target.y = 1.54f;
-                    destination = target + new Vector3(0, .2f, -2.34f);
+                    target.y=1.36f;
+                    target.z-=.24f;
+                    destination=target+new Vector3(0,.81f,-2.18f);
+                    fov=43;
                 }
                 else
                 {

@@ -35,6 +35,26 @@ namespace Luna
             Tri(c, d, a, color);
         }
 
+        // Rounded keycap with a darker bevel. The camera faces the negative Z face.
+        public void Cap(float width,float height,float radius,float z,float depth,int color)
+        {
+            V Point(int n,float layer)
+            {
+                int corner=n/5;
+                float angle=(corner+n%5*.25f)*Tau/4;
+                return P((corner==0 || corner==3?1:-1)*(width/2-radius)+radius*(float)Math.Cos(angle),
+                         (corner<2?1:-1)*(height/2-radius)+radius*(float)Math.Sin(angle),layer);
+            }
+            V centre=P(0,0,z);
+            for(int n=0;n<20;n++)
+            {
+                int next=(n+1)%20;
+                V a=Point(n,z),b=Point(next,z);
+                Tri(centre,a,b,color);
+                Quad(a,b,Point(next,z+depth),Point(n,z+depth),Shade(color,.56f));
+            }
+        }
+
         public void Box(V p, float w, float h, float d, int c, float yaw = 0)
         {
             V x = Dir(yaw) * w * .5f, y = U * h * .5f, z = Dir(yaw + Tau / 4) * d * .5f;
@@ -102,26 +122,20 @@ namespace Luna
                 Box(p + U * 1.21f, 1.73f, 2.32f, .82f, 0x351a3e);
                 Box(p + U * 1.6f, 1.63f, 1.15f, .87f, Gold);
                 Box(p + U * 1.6f, 1.52f, 1.04f, .91f, Ink);
-                Box(p + P(0, 1, -.44f), 1.79f, .19f, .58f, Dark);
-                Box(p + P(0, 1.11f, -.59f), .61f, .07f, .19f, Rose);
-                for (int i = -1; i <= 1; i++)
+                Box(p+P(0,1.69f,-.56f),1.55f,1.21f,.26f,0x171b34);
+                Box(p+P(0,1.69f,-.7f),1.27f,.97f,.036f,Gold);
+                Box(p+P(0,1.69f,-.73f),1.22f,.93f,.03f,Ink);
+                Box(p+P(0,1.01f,-.64f),1.74f,.28f,.49f,0x191a2c);
+                Box(p+P(0,.89f,-.895f),1.67f,.018f,.019f,Gold);
+                for(int j=-1;j<=1;j+=2)
                 {
-                    V a = p + P(i * .405f, 1.6f, -.63f);
-                    Box(a + P(.199f, 0, 0), .033f, .81f, .28f, Gold);
-                    Box(a - P(.199f, 0, 0), .033f, .81f, .28f, Gold);
+                    Box(p+P(j*.2f,1.69f,-.76f),.017f,.91f,.05f,Gold);
+                    Box(p+P(j*.72f,1.69f,-.707f),.014f,1.03f,.045f,c);
+                    for(int i=-3;i<=3;i++)
+                        Box(p+P(j*.676f,1.69f+i*.15f,-.72f),.034f,.034f,.025f,i%2==0?Gold:Mint);
+                    Box(p+P(0,1.69f+j*.489f,-.785f),1.3f,.056f,.08f,Gold);
+                    Box(p+P(0,1.69f+j*.462f,-.831f),1.27f,.012f,.01f,Mint);
                 }
-
-                for (int k = -1; k <= 1; k += 2)
-                {
-                    Box(p + P(0, 1.6f + .342f * k, -.68f), 1.25f, .136f, .24f, Dark);
-                    Box(p + P(0, 1.6f + .277f * k, -.805f), 1.26f, .016f, .02f, Mint);
-                    for (int i = 0; i < 7; i++)
-                        Box(p + P(.695f * k, 1.22f + i * .126f, -.47f), .06f, .06f, .04f, Gold);
-                    Box(p + P(.66f * k, 1.6f, -.79f), .13f, .036f, .06f, Rose);
-                }
-
-                Halo(p + P(0, 2.27f, -.44f), .274f, .055f, Gold);
-                Halo(p + P(0, 2.27f, -.46f), .17f, .099f, Mint, 6);
             }
             else if (t == 4)
             {
@@ -130,7 +144,16 @@ namespace Luna
                 Ring(p+U*.98f,.58f,0,.06f,Ink);
                 for(int j=0;j<6;j++)
                     Ring(p+U*1.04f+Dir(j*Tau/6)*.33f,.13f,0,.05f*(j+1),Gold,12,Ice);
-                Halo(p+U*1.71f,.31f,.06f,Gold,6);
+                Ring(p+U*.97f,.90f,.86f,.018f,Mint,48);
+                Ring(p+U*1.04f,.55f,.50f,.025f,Gold,48);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    V q=p+P(j*.647f,.982f,.035f);
+                    Ring(q,.105f,0,.038f,Gold,16);
+                    Ring(q+U*.038f,.074f,0,.22f,0x22434b,16);
+                    Ring(q+U*.258f,.1f,0,.06f,Mint,16);
+                    Ring(q+U*.318f,.087f,0,.025f,Gold,16);
+                }
             }
             else
             {

@@ -294,17 +294,14 @@ namespace Luna
             return h;
         }
 
-        public static Hall Drum()
+        public static Hall SymbolTile(int i)
         {
             var h = new Hall();
-            for (int i = 0; i < 6; i++)
             {
-                float a = i * Tau / 6;
-                V x = V.UnitX, y = P(0, (float)Math.Cos(a), (float)Math.Sin(a));
-                V d = P(0, y.Z, -y.Y);
-                Tile(h, d * .30f, x * .17f, y * .174f, 0xc99d72);
-                Tile(h, d * .301f, x * .16f, y * .163f, White);
-                V p = d * .304f;
+                V x=V.UnitX,y=U,d=-V.UnitZ;
+                Tile(h,V.Zero,x*.183f,y*.148f,0xf5d296);
+                Tile(h,d*.001f,x*.179f,y*.144f,White);
+                V p=d*.004f;
                 if (i == 0)
                     Suit(h, 0, p, x * .116f, y * .118f, Red);
                 if (i == 1)

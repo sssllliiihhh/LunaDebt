@@ -161,8 +161,13 @@ namespace Luna
                     yield return SaveFrame("Bets");
                     PressPad(0,pads[0].Find(k=>k.action==PlayKey));
                 }
-                else if(table<4)PressPad(table,pads[table].Find(k=>k.action==0));
-                else Act(0);
+                else
+                {
+                    var button=pads[table].Find(k=>k.action==0);
+                    if(FindPad(table,new Ray(cam.transform.position,button.rest-cam.transform.position))!=button)
+                        Debug.LogError("Button aim failed "+table);
+                    PressPad(table,button);
+                }
                 if (table < 4)
                 {
                     var play = game.tables[table];

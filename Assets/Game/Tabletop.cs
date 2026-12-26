@@ -23,6 +23,9 @@ namespace Luna
         string prompt="";
         float promptUntil;
 
+        TextMesh barLabel;
+        Transform barMeter;
+        int lastSeconds=-1,lastTips;
         void BuildPads()
         {
             for(int id=0;id<pads.Length;id++)
@@ -31,12 +34,25 @@ namespace Luna
                 void Add(int action,string name,float x,float y,float z,float w,float h,int col,float size,float tilt=90)
                 {
                     var body=new Hall();
-                    body.Box(V.Zero,w-.008f,h-.008f,.052f,0x23131a);
-                    body.Box(P(0,0,-.033f),w-.021f,h-.022f,.041f,col);
+                    if(kind==0 && action<PlayKey)
+                    {
+                        body.Box(V.Zero,w-.008f,h-.008f,.052f,0x23131a);
+                        body.Box(P(0,0,-.033f),w-.021f,h-.022f,.041f,col);
+                    }
+                    else
+                    {
+                        float r=h*.32f;
+                        body.Cap(w-.008f,h-.008f,r,-.017f,.049f,0x101123);
+                        body.Cap(w-.025f,h-.025f,r*.94f,-.023f,.006f,0xeabf77);
+                        body.Cap(w-.043f,h-.043f,r*.84f,-.03f,.007f,0x19172b);
+                        body.Cap(w-.066f,h-.063f,r*.72f,-.048f,.018f,Shade(col,1.42f));
+                        body.Cap(w-.074f,h-.074f,r*.68f,-.053f,.005f,col);
+                    }
                     var tr=MeshObject(name,body);
                     tr.position=Centre(id)+new Vector3(x,y,z);
                     tr.rotation=Quaternion.Euler(tilt,0,0);
-                    Inscription(tr,name,new Vector3(0,0,-.057f),size,0xfff3dc);
+                    var label=Inscription(tr,name,new Vector3(0,0,-.057f),size,col==Mint?0x08292c:0xfff3dc);
+                    if(kind==4)barLabel=label;
                     var key=new PadKey{obj=tr,rest=tr.position,action=action,width=w,height=h};
                     pads[id].Add(key);
                 }
@@ -60,16 +76,35 @@ namespace Luna
                 }
                 if(kind==1)
                 {
-                    Add(3,"×2",-.96f,.065f,-1.02f,.51f,.34f,0x593994,.158f);
-                    Add(2,"ХВАТИТ",-.337f,.065f,-1.02f,.72f,.34f,0xa76b19,.138f);
-                    Add(1,"ЕЩЁ",.314f,.065f,-1.02f,.557f,.34f,0xad273e,.15f);
+                    Add(3,"×2",-.96f,.065f,-1.02f,.51f,.34f,0x554680,.158f);
+                    Add(2,"ХВАТИТ",-.337f,.065f,-1.02f,.72f,.34f,0x945825,.138f);
+                    Add(1,"ЕЩЁ",.314f,.065f,-1.02f,.557f,.34f,0x933453,.15f);
                     Add(0,"РАЗДАТЬ",.974f,.065f,-1.02f,.75f,.34f,Green,.127f);
                 }
-                if(kind==2)Add(0,"КРУТИТЬ",0,.053f,-.899f,1.02f,.232f,Green,.15f,24);
+                if(kind==2)
+                {
+                    Add(0,"КРУТИТЬ",0,-.045f,-.92f,.97f,.256f,Mint,.114f,12);
+                    Add(52,"−",-.643f,-.045f,-.92f,.284f,.256f,0x37365a,.135f,12);
+                    Add(53,"+",.643f,-.045f,-.92f,.284f,.256f,0x37365a,.135f,12);
+                }
+                if(kind==4)
+                {
+                    var plaque=new Hall();
+                    plaque.Cap(1.16f,.32f,.075f,0,.06f,Gold);
+                    plaque.Cap(1.14f,.30f,.065f,-.009f,.01f,0x20162c);
+                    var sign=MeshObject("Tip counter",plaque);
+                    sign.position=Centre(id)+new Vector3(0,.56f,.32f);
+                    Inscription(sign,"ЧАЕВЫЕ",new Vector3(0,.04f,-.018f),.13f,Gold);
+                    var meter=new Hall();
+                    meter.Box(P(.445f,0,0),.89f,.025f,.01f,Mint);
+                    barMeter=MeshObject("Tips ready",meter,sign);
+                    barMeter.localPosition=new Vector3(-.445f,-.078f,-.022f);
+                    Add(0,"ЗАБРАТЬ",0,.005f,-.72f,1.03f,.283f,Mint,.106f,25);
+                }
                 if(kind==3)
                 {
                     string[] names={"< 7","7","> 7","ДУБЛЬ"};
-                    for(int i=0;i<4;i++)Add(i==1?2:i==2?1:i,names[i],(i-1.5f)*.434f,.056f,-.736f,.43f,.28f,i==1?Green:0x8b2746,i==3?.102f:.15f);
+                    for(int i=0;i<4;i++)Add(i==1?2:i==2?1:i,names[i],(i-1.5f)*.434f,.056f,-.736f,.43f,.28f,i==1?Green:0x822744,i==3?.102f:.15f);
                 }
                 if(kind==5)Add(0,"ПУСК",0,.91f,-.185f,.54f,.32f,Green,.147f,0);
                 if(kind==6)
@@ -98,6 +133,15 @@ namespace Luna
         }
         void UpdatePads(int near,bool focused)
         {
+            int seconds=Mathf.Max(0,Mathf.CeilToInt(game.charge));
+            int tips=75*game.Scale;
+            if(game.flux==1)tips+=tips/2;
+            if(seconds!=lastSeconds || tips!=lastTips)
+            {
+                lastSeconds=seconds;lastTips=tips;
+                barLabel.text=seconds>0?"ЧЕРЕЗ  "+seconds+" С":"ЗАБРАТЬ   +"+tips;
+            }
+            barMeter.localScale=new Vector3(1-Mathf.Clamp01(game.charge/22),1,1);
             if(downKey!=null && Time.time>=keyRelease)
             {
                 downKey.obj.position=downKey.rest;
@@ -145,6 +189,18 @@ namespace Luna
                 if(f==0){Hint("Ещё карту или хватит?");return;}
                 if(f==3 && (game.level<3 || Me.cards.Length!=2 || game.bank<Me.stake)){Hint("Удвоение с 3 этажа при двух картах");return;}
                 Act(f);return;
+            }
+            if(kind==4)
+            {
+                if(game.charge<=0)Act(0);
+                return;
+            }
+            if(kind==2 && f>=52)
+            {
+                int step=game.MinBet(id);
+                stake=Mathf.Clamp(stake+(f==52?-step:step),step,Mathf.Max(step,Mathf.Min(game.MaxBet(id),game.bank)));
+                fresh=true;
+                return;
             }
             if(game.tables[id].Busy)return;
             if(kind==0)

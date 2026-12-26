@@ -33,10 +33,16 @@ namespace Luna
             GUI.Label(new Rect(x, y, w, h), value, label);
         }
 
+        void Rounded(float x,float y,float w,float h,float radius,int color)
+        {
+            GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Tone(color),0,radius);
+        }
+
         bool Btn(float x, float y, float w, string value, int col = tile, float h = 46)
         {
             Rect r = new Rect(x, y, w, h);
-            Fill(x, y, w, h, col, r.Contains(Event.current.mousePosition) ? .8f : 1);
+            Rounded(x,y+2,w,h,11,0x100d20);
+            Rounded(x,y,w,h,11,r.Contains(Event.current.mousePosition)?Hall.Shade(col,.82f):col);
             Text(x, y, w, h, value, 16, col == teal || col == gold ? navy : cream);
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
@@ -186,7 +192,7 @@ namespace Luna
                 int t = Orbit.Near(Me.x, Me.z);
                 if(Btn(width-185,145,171,Floor.Rooms[Floor.Room(Me.x,Me.z)]+"   ◇",tile,39)) mapOpen=!mapOpen;
                 if(mapOpen && !Orbit.AtElevator(Me)) DrawMap(mid);
-                if(t>=0 && t!=4 && !mapOpen && !InReach)
+                if(t>=0 && !mapOpen && !InReach)
                 {
                     var aim=FindPad(t,cam.ViewportPointToRay(new Vector3(.5f,.5f,0)));
                     if(aim!=null)Text(mid-105,284,210,30,"E   /   "+aim.obj.name,16,gold);
@@ -263,6 +269,7 @@ namespace Luna
                     Fill(mid + Mathf.Cos(a) * r, 179 + Mathf.Sin(a) * r * .6f, 4, 8, hue, f);
                 }
 
+                Rounded(mid-67,82+f*12,134,41,13,navy);
                 Text(mid - 150, 80 + f * 12, 300, 45, amount == 0 ? "ВОЗВРАТ" : (amount > 0 ? "+" : "") + amount, 27, hue);
             }
         }
@@ -346,6 +353,27 @@ namespace Luna
                     Mark(actors[i].position + Vector3.up * 2.15f, calls[i], colors[i], 96);
         }
 
+        void ShowTotals(Play p)
+        {
+            for(int row=0;row<2;row++)
+            {
+                int score=rig.visibleScore[row];
+                if(score==0)continue;
+                var pixel=cam.WorldToScreenPoint(rig.scoreAnchor[row]);
+                if(pixel.z<=0)continue;
+                var anchor=GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(pixel.x,Screen.height-pixel.y,0));
+                if(anchor.y<155 || anchor.y>355)continue;
+                float x=Mathf.Max(222,anchor.x-80),y=anchor.y-27;
+                int tint=score>21?0xff7589:score==21?0xfdd266:row==0?teal:gold;
+                string who=row==1?"ДИЛЕР":p.owner==seat?"ВЫ":p.owner<6?calls[p.owner]:"ГОСТЬ";
+                Rounded(x,y+2,66,55,12,0x071c1d);
+                Rounded(x,y,66,55,12,tint);
+                Rounded(x+1.5f,y+1.5f,63,52,11,navy);
+                Text(x,y+3,66,18,who,12,cream);
+                Text(x,y+17,66,34,score.ToString(),25,tint);
+            }
+        }
+
         void Board(float m)
         {
             bool viewing = watch >= 0;
@@ -367,39 +395,47 @@ namespace Luna
             int factor=Orbit.Multiplier(id);
             if(factor>1 && game.progress<3){ Text(m-280,453,560,60,"VIP   /   Выполните контракт команды",20,gold); return; }
             string title = (viewing ? calls[watch] + "   /   " : "") + Orbit.Names[t];
-            Fill(14, 83, t == 1 ? 340 : 177, 54, navy, .88f);
-            Text(23, 83, 326, 29, title, 16, gold, true);
-            if (t == 4)
-            {
-                if (game.charge > 0)
-                    Text(m - 210, 465, 420, 48, "Чаевые через   " + Mathf.CeilToInt(game.charge) + " с", 18);
-                else if (!viewing && Btn(m - 160, 466, 320, "ЗАБРАТЬ   +"+75*game.Scale, teal))
-                    Act(0);
-                return;
-            }
-
             var p = game.tables[id];
+            if(t!=4 || viewing)
+            {
+                int w=213;
+                Fill(14,83,w,46,navy,.94f);
+                Fill(14,83,3,46,gold);
+                Text(26,83,w-13,p.owner<0?46:23,title,15,gold,true);
+            }
+            if(t==4 && viewing)return;
             if (p.owner >= 0)
             {
                 string owner = p.owner < 6 ? calls[p.owner] : "ГОСТЬ";
                 string status = owner + "  •  " + p.bet;
                 if (!p.Moving)
                 {
-                    if (t == 1)
-                        status += "    Вы  " + Orbit.Score(p.cards) + "   /   Дилер  " + Orbit.Score(p.dealer);
                     if (p.gross >= 0)
                         status += "    " + (p.gross > p.bet ? "+" : "") + (p.gross - p.bet);
                 }
 
-                Text(23, 108, 320, 27, status, 14, cream, true);
+                if(t==1)ShowTotals(p);
+                Text(26, 104, 197, 23, status, 14, cream, true);
             }
 
-            if(t==2 && game.level>=5) Text(m-186,89,372,32,game.level==6?"ДЖЕКПОТ   "+game.jackpot+"   +   ×20":"ТРИ СИМВОЛА   ×20",17,gold);
+            if(t==2)
+            {
+                float x=width-201;
+                Panel(x,158,187,game.level==6?180:144);
+                Text(x,164,187,27,"5 ЛИНИЙ",16,gold);
+                Text(x,192,187,25,"Слева направо",14,muted);
+                Text(x+12,220,162,23,"Пара",15,cream,true);
+                Text(x+118,220,58,23,"×2",16,teal);
+                Text(x+12,246,162,23,"Тройка",15,cream,true);
+                Text(x+118,246,58,23,game.level>=5?"×30":"×22",16,teal);
+                Text(x,271,187,23,"от ставки на линию",13,muted);
+                if(game.level==6)Text(x,300,187,28,"Джекпот  "+game.jackpot,15,gold);
+            }
+            if(!viewing && t!=4 && g.stake==0 && RegisterInput(id))return;
             if (!p.Moving && p.owner>=0 && (t==5 || t==6))
                 Text(m-185,90,370,35,t==5?"Сектор ×"+Orbit.Prizes[p.a]:"Победитель № "+(p.a+1),19,gold);
             if (viewing || p.Moving)
                 return;
-            if(!p.Busy && g.stake==0 && RegisterInput(id)) return;
             if(promptUntil>Time.time)Text(m-265,435,530,50,prompt,18,gold);
             string instruction=t==0?"На поле   "+total+"   •   Выберите ставки и нажмите «Пуск»":
                 t==1 && g.stake>0?"Ваш ход   /   "+Mathf.CeilToInt(g.handTime)+" с":
