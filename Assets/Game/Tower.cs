@@ -82,13 +82,14 @@ namespace Luna
                 if(phase==2 && round<18)Start(Leader,single);
             }
         }
+        public const float BedX=4.42f,BedZ=-5.2f;
         bool Solid(float x,float z)
         {
             if(route==Stop.Casino)return Floor.Blocked(x,z);
             if(Math.Abs(x)>5.45f || Math.Abs(z)>7.35f)return true;
             if(route==Stop.Home)
                 return (Math.Abs(z-1)<.56f && Math.Abs(x)>1.52f) ||
-                    (x< -3.34f && Math.Abs(z+2)<1.72f) || (x>3.5f && z< -2.2f) ||
+                    (x< -3.34f && Math.Abs(z+2)<1.72f) || (x>BedX-1.32f && z<BedZ+2.62f) ||
                     (Math.Abs(x)<4.5f && z>4.68f);
             return (Math.Abs(x)<4.5f && z< -5.7f) || z>5.95f;
         }

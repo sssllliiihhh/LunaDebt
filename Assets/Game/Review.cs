@@ -96,6 +96,15 @@ namespace Luna
             menu = false;
             Begin();
             yield return SaveFrame("Home");
+            Me.x=1;Me.z=-4.45f;yaw=103;pitch=21;
+            yield return SaveFrame("Bed");
+            Me.x=2.73f;Me.z=-2.54f;yaw=141;pitch=45;Act(91);
+            yield return SaveFrame("Blanket",.38f);
+            Me.x=5.3f;Me.z=7.2f;yaw=116;pitch=22;
+            yield return SaveFrame("Corner");
+            Me.x=-5;Me.z=5;yaw=-120;pitch=0;
+            yield return SaveFrame("Porch");
+            pitch=5;
             Me.x=-3;Me.z=-2;yaw=-90;
             yield return SaveFrame("Shop");
             Act(82);
@@ -104,6 +113,11 @@ namespace Luna
             Act(80);yield return SaveFrame("Drive",1.8f);
             while(game.Transit)yield return null;
             yield return SaveFrame("Entrance");
+            Me.x=-5.3f;Me.z=-6;yaw=-83;pitch=20;Act(91);
+            yield return SaveFrame("Side",.4f);
+            Me.x=5.3f;Me.z=-4;yaw=60;pitch=4;
+            yield return SaveFrame("Street");
+            Me.x=-1.3f;yaw=0;pitch=5;
             Me.z=5;
             yield return SaveFrame("Lift");
             Act(70);

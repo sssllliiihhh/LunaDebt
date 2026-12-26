@@ -181,6 +181,12 @@ class Check
         Is(Orbit.Score("A87",2)==19 && Orbit.Score("A87",3)==16 && Orbit.Score("KQ2",3)==22);
         var days=new Orbit(87);
         days.Add(); days.Start(0,true);
+        var walker=days.team[0];
+        float startX=walker.x,startZ=walker.z;
+        walker.x=2.9f;walker.z=Orbit.BedZ;
+        days.Move(walker,1,0,90,.2f);
+        Is(walker.x<Orbit.BedX-.9f);
+        walker.x=startX;walker.z=startZ;
         days.Action(0,93,0);days.Move(days.team[0],0,1,0,.1f);
         Is(days.team[0].z> -4.2f);
         days.Action(0,91,0);days.Tick(.32f);Is(Orbit.Read(days.Pack()).team[0].height>1);

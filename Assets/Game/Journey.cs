@@ -12,21 +12,107 @@ namespace Luna
         bool sprintButton,fast;
         float journeyClock;
         static readonly Vector3 Cottage=new Vector3(210,0,0),Lobby=new Vector3(310,0,0),
-            Highway=new Vector3(410,0,0),Cabin=new Vector3(530,0,0);
+            Highway=new Vector3(410,0,150),Cabin=new Vector3(530,0,0);
         Vector3 District => game.route==Stop.Home?Cottage:game.route==Stop.Casino?Vector3.zero:Lobby;
         bool Inside => game.route==Stop.Casino;
 
-        static void CityLights(Hall h,int side)
+        // Four continuous street fronts. All distances fit the 50 m camera range
+        // even from the farthest corner of the walkable pavement.
+        static void Neighbourhood(Hall h,bool casino)
         {
-            var rng=new System.Random(197);
-            for(int j=-12;j<=12;j++)
+            var rng=new System.Random(casino?328:197);
+            int glow=casino?0x4bddd0:0xffbb73;
+            int side=casino?-1:1;
+            h.Box(P(0,-.21f,0),56,.22f,56,0x241f32);
+            for(int face=0;face<4;face++)
             {
-                int floors=rng.Next(3,12);
-                V basePoint=P(2.5f*j,-1,side*(19+rng.Next(5)));
-                h.Box(basePoint+U*(floors*.56f),2.48f,1.12f*floors,2,0x251837);
-                for(int k=0;k<floors;k++)
-                    for(int w=-1;w<=1;w+=2)
-                        if(rng.Next(4)!=0)h.Box(basePoint+P(w*.55f,.55f+k*1.08f,-side*1.03f),.65f,.32f,.04f,k%3==0?0x8d81bc:0xe8904b);
+                V outward=Dir(face*Tau/4),along=Dir((face+1)*Tau/4);
+                void Slab(float x,float y,float z,float w,float height,float d,int c)
+                {
+                    V p=along*x+outward*z+U*y;
+                    h.Box(p,face%2==0?d:w,height,face%2==0?w:d,c);
+                }
+                // Layer the silhouette behind the nearer shops and apartments.
+                Slab(0,3,21.8f,44,7,.35f,0x291b38);
+                for(int i=-5;i<=5;i++)
+                {
+                    float x=i*4;
+                    int color=i%2==0?0x312344:0x231b36;
+                    int floors=rng.Next(6,16);
+                    Slab(x,floors*.61f,22,3.96f,floors*1.22f,3,color);
+                    Slab(x,floors*1.22f,22,4,.13f,3.2f,0x513558);
+                    if(i%2==0)Slab(x,floors*1.22f+.54f,22,1.76f,1.07f,2,color);
+                    for(int k=3;k<floors;k++)
+                        for(int col=-1;col<=1;col++)
+                            if(rng.Next(4)>0)
+                                Slab(x+col*1.07f,.59f+k*1.22f,20.45f,.67f,.46f,.03f,rng.Next(4)==0?0xf3ab59:0x78659e);
+                }
+                Slab(0,.015f,15,32,.23f,4.4f,0x564354);
+                Slab(0,.15f,12.8f,26,.12f,.17f,0xaa836b);
+                for(int j=-4;j<=4;j++)
+                    Slab(j*2.5f,-.088f,11,1.26f,.018f,.084f,0xb69877);
+                for(int i=-2;i<=2;i++)
+                {
+                    float x=i*6;
+                    int n=rng.Next(1,4),c=i%2==0?0x55303d:0x39263b;
+                    Slab(x,n*.73f+1.46f,17.1f,5.99f,n*1.46f+3.2f,4.1f,c);
+                    Slab(x,n*1.46f+3.12f,17,6,.21f,4.5f,0x20172b);
+                    Slab(x,1.3f,14.96f,5.54f,2.33f,.18f,0x1c152a);
+                    int trim=(i+face)%3==0?glow:0xe77a59;
+                    Slab(x,2.65f,14.64f,5.84f,.31f,1.05f,0x70223c);
+                    Slab(x,2.64f,14.09f,5.81f,.06f,.04f,trim);
+                    for(int k=-2;k<=2;k++)
+                    {
+                        Slab(x+k*1.05f,1.38f,14.84f,.92f,1.75f,.045f,k==0?0x342845:0x67404b);
+                        Slab(x+k*1.05f,2.13f,14.8f,.92f,.21f,.04f,trim);
+                        for(int f=0;f<n;f++)
+                            Slab(x+k*1.05f,3.69f+f*1.46f,15,.71f,.88f,.14f,rng.Next(3)==0?0xd99054:0x21182c);
+                    }
+                }
+            }
+            // Match the physical limits of the courtyard and the casino drop-off.
+            for(int s=-1;s<=1;s+=2)
+            {
+                float x=6.04f*s;
+                int rail=casino?0x38263c:0x64402e;
+                float start=casino?2.94f:1.13f;
+                h.Box(P(x,.25f,side*(start+8)/2),.34f,.54f,8-start,rail);
+                h.Box(P(x,1.12f,side*(start+8)/2),.17f,.12f,8-start,casino?Gold:0x986345);
+                for(float z=start;z<8;z+=casino?.41f:.28f)
+                    h.Box(P(x,.67f,side*z),.12f,casino?1.17f:1.43f,casino?.055f:.25f,casino?0x1b1929:rng.Next(2)==0?rail:0x895942);
+                V post=P(x,0,side*7.9f);
+                h.Ring(post,.29f,0,.59f,rail,8);
+                h.Ring(post,.084f,0,3.55f,Ink,8);
+                h.Ring(post+U*3.29f,.26f,0,.14f,Gold,8);
+                h.Ring(post+U*3.43f,.211f,0,.58f,0xffdd9a,8);
+                h.Ring(post+U*4.01f,.31f,0,.11f,Ink,8);
+                h.Ring(post+U*4.12f,.14f,0,.13f,Gold,8);
+                h.Box(P(s*5.28f,.23f,side*8.1f),1.95f,.47f,.46f,rail);
+                if(casino)
+                {
+                    h.Box(P(s*5.28f,.49f,side*8.1f),1.97f,.06f,.5f,Gold);
+                    for(int j=-2;j<=2;j++)
+                        h.Ring(P(s*5.28f+j*.33f,.5f,side*8.1f),.245f,0,.55f-.064f*Mathf.Abs(j),0x17534b,8);
+                }
+            }
+        }
+
+        static void BuildBed(Hall h)
+        {
+            const float width=1.8f,length=4.4f;
+            V bed=P(Orbit.BedX,0,Orbit.BedZ);
+            h.Box(bed+U*.37f,width,.74f,length,0x764531);
+            h.Box(bed+P(0,.79f,-2.1f),width,1.58f,.14f,0x57301f);
+            h.Box(bed+P(0,.87f,.06f),width-.08f,.26f,length-.24f,0xd9bc91);
+            h.Box(bed+P(0,1.09f,-1.43f),1.32f,.18f,.77f,0xffebc7);
+            const float quiltW=width-.10f,quiltL=2.8f;
+            V quilt=bed+P(0,1.065f,.70f);
+            h.Box(quilt,quiltW,.13f,quiltL,0x375155);
+            for(int j=-5;j<=5;j++)
+            {
+                V stripe=quilt+P(0,.066f,j*(quiltL-.36f)/10);
+                V dx=V.UnitX*(quiltW*.5f-.055f),dz=V.UnitZ*.014f;
+                h.Quad(stripe-dx-dz,stripe+dx-dz,stripe+dx+dz,stripe-dx+dz,0x609490);
             }
         }
 
@@ -34,7 +120,7 @@ namespace Luna
         {
             const int wood=0x764531,plank=0xb27647,plaster=0x674952,stone=0x322839;
             var h=new Hall();
-            h.Box(P(0,-.16f,0),34,.26f,28,0x261e30);
+            h.Box(P(0,-.16f,0),18,.26f,18,0x261e30);
             for(int k=0;k<24;k++)
             {
                 float x=(k-11.5f)*.5f;
@@ -64,10 +150,7 @@ namespace Luna
             }
             h.Box(P(0,3.94f,1),12,.61f,.53f,wood);
             for(int j=0;j<4;j++)h.Box(P(0,4.25f,-j*2),12,.32f,.29f,wood);
-            h.Box(P(4.9f,.37f,-5.2f),1.8f,.74f,4.4f,wood);
-            h.Box(P(4.9f,.86f,-5.2f),1.78f,.25f,4.31f,0xd9bc91);
-            h.Box(P(4.9f,1,-4.4f),1.8f,.13f,2.8f,0x375155);
-            for(int j=0;j<11;j++)h.Box(P(4.86f,1.072f,-3.2f-j*.24f),1.82f,.01f,.026f,0x609490);
+            BuildBed(h);
             h.Box(P(-4.6f,.47f,-2),1.45f,.94f,2.86f,wood);
             h.Box(P(-4.6f,1,-2),1.6f,.14f,3,plank);
             h.Box(P(-4.55f,1.31f,-2),1,.5f,1.5f,0x243742);
@@ -78,14 +161,14 @@ namespace Luna
                 h.Box(P(j*1.45f,.84f,9),1.32f,1.7f,.18f,wood);
                 h.Box(P(j*1.45f,.9f,8.87f),.11f,2,.11f,plank);
             }
-            CityLights(h,1);
+            Neighbourhood(h,false);
             var home=MeshObject("Old boarding house",h);
             home.position=Cottage;
             Inscription(home,"СНАРЯЖЕНИЕ",new Vector3(-4.47f,2,-2),.287f,Gold).transform.localRotation=Quaternion.Euler(0,-90,0);
             Inscription(home,"ВЫХОД",new Vector3(0,3.86f,.71f),.31f,0xffcd80);
             Inscription(home,"ЛИМУЗИН",new Vector3(0,2.24f,6.1f),.33f,Gold);
             h=new Hall();
-            h.Box(P(0,-.11f,0),26,.2f,26,stone);
+            h.Box(P(0,-.11f,0),18,.2f,18,stone);
             for(int j=-6;j<=6;j++)
             {
                 h.Box(P(j,.001f,0),.02f,.01f,16,0x66566a);
@@ -109,7 +192,7 @@ namespace Luna
                     h.Box(col+P(-s*.4f,2.75f,0),.09f,2.2f,.12f,Mint);
                 }
             }
-            CityLights(h,-1);
+            Neighbourhood(h,true);
             var hall=MeshObject("Grand Royale entrance",h);
             hall.position=Lobby;
             Inscription(hall,"GRAND   ROYALE",new Vector3(0,5.5f,6.21f),.534f,Gold);
@@ -148,9 +231,9 @@ namespace Luna
             Instantiate(limousine,Lobby-Vector3.forward*7.2f,Quaternion.identity);
             limousine=Instantiate(limousine,Highway,Quaternion.identity);
             h=new Hall();
-            h.Box(P(0,-.13f,0),140,.24f,40,0x221e30);
+            h.Box(P(0,-.13f,0),196,.24f,40,0x221e30);
             var rnd=new System.Random(26);
-            for(int k=-16;k<=16;k++)
+            for(int k=-24;k<=24;k++)
             {
                 h.Box(P(4*k,.01f,-2),2,.02f,.09f,0xffdda1);
                 for(int j=0;j<2;j++)
