@@ -183,17 +183,22 @@ namespace Luna
                     if(Btn(x,98,31,"",i==0?colors[seat]:Dye[i],30))Act(170+i);
                 }
             }
+            if(wardrobe!=null && wardrobe.unsaved)
+                Text(mid-210,381,420,35,"Не удалось сохранить гардероб. Повторяем…",15,pink);
             if(fittingPiece<0)return;
             int piece=fittingPiece;
+            bool ready=Me.clothesLoaded && Me.styleLoaded;
             bool owned=(Me.clothesOwned&(1<<piece))!=0;
             bool worn=Orbit.WornStyle(Me.outfit,Orbit.ClothingCategory(piece))==Orbit.ClothingStyle(piece);
             int price=Orbit.ClothingPrice(piece);
             Rounded(mid-223,430,446,91,12,navy);
-            Text(mid-213,434,426,34,"ПРИМЕРКА  ·  "+PieceName(piece),15,gold);
+            string title=!ready?"ЗАГРУЗКА":owned?"УЖЕ КУПЛЕНО":"ПРИМЕРКА";
+            Text(mid-213,434,426,34,title+"  ·  "+PieceName(piece),15,owned?teal:gold);
             if(Btn(mid-211,472,124,"СБРОСИТЬ",tile,36))ClearFitting();
+            if(!ready)return;
             if(mirrorNearby || game.AtShopCounter(Me))
             {
-                string action=owned?(worn?"СНЯТЬ":"НАДЕТЬ"):"КУПИТЬ  /  "+price+" Б.";
+                string action=owned?(worn?"СНЯТЬ":"НАДЕТЬ"):"КУПИТЬ НАВСЕГДА  /  "+price+" Б.";
                 if(owned || game.tickets>=price)
                 {
                     if(Btn(mid-77,472,283,action,teal,36))

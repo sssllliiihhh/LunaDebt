@@ -7,6 +7,58 @@ namespace Luna
 {
     public partial class Club
     {
+
+        // Run in three separate development players. Keep the user's wardrobe untouched.
+        void CheckWardrobeSave(int pass)
+        {
+            string path=Path.Combine(Application.persistentDataPath,"qa_luna_permanent_v1.test");
+            void Check(bool ok,string reason)
+            {
+                if(!ok)throw new System.Exception(reason);
+            }
+            int old=Orbit.ClothingId(Orbit.SuitCategory,1);
+            int suit=Orbit.ClothingId(Orbit.SuitCategory,6);
+            int both=(1<<old)|(1<<suit);
+            if(pass==1)
+            {
+                File.Delete(path);File.Delete(path+".bak");
+                wardrobe=new WardrobeProfile(path,1<<old,Orbit.TryOn(0,old));
+            }
+            else wardrobe=new WardrobeProfile(path,0,0);
+            seat=game.Add();menu=false;Begin();SyncWardrobe();
+            Me.x=Orbit.ShopX;Me.z=Orbit.ShopZ;
+            if(pass==1)
+            {
+                Check(Me.clothesOwned==1<<old && Orbit.WornStyle(Me.outfit,Orbit.SuitCategory)==1,"Legacy import");
+                TryClothing(suit);ClearFitting();SyncWardrobe();
+                Check(wardrobe.owned==1<<old,"Fitting unlocked a suit");
+                Act(140+suit);
+                Check(wardrobe.owned==1<<old && game.tickets==3,"Unaffordable suit");
+                game.tickets=4;
+                Act(140+suit);
+                Check(game.tickets==0 && wardrobe.owned==both && new WardrobeProfile(path,0,0).owned==both && !wardrobe.unsaved,"Immediate purchase");
+                wardrobe.Confirm(new Guest(0){clothesLoaded=true,styleLoaded=true,clothesOwned=1<<old});
+                Check(wardrobe.owned==both && Orbit.WornStyle(wardrobe.look,Orbit.SuitCategory)==6,"Stale snapshot");
+            }
+            else
+            {
+                Check(Me.clothesOwned==both,"Lost purchases on restart");
+                if(pass==2)Check(Orbit.WornStyle(Me.outfit,Orbit.SuitCategory)==6,"Lost equipped tuxedo");
+                game.tickets=0;
+                Act(140+old);
+                Check(Orbit.WornStyle(Me.outfit,Orbit.SuitCategory)==1,"Old suit missing");
+                Act(140+suit);Act(140+suit);Act(140+suit);
+                Check(game.tickets==0 && Me.clothesOwned==both && Orbit.WornStyle(Me.outfit,Orbit.SuitCategory)==6,"Free re-equip");
+                Exit();
+                seat=game.Add();menu=false;Begin();SyncWardrobe();
+                Check(Me.clothesOwned==both && Orbit.WornStyle(Me.outfit,Orbit.SuitCategory)==6,"Lost purchases on room change");
+                Exit();
+                File.Delete(path);
+                if(pass==3)File.Delete(path+".bak");
+            }
+            Debug.Log("PASS permanent wardrobe "+pass);
+        }
+
         void RunCaptureIfRequested()
         {
 #if UNITY_EDITOR
@@ -14,6 +66,13 @@ namespace Luna
                 return;
             UnityEditor.SessionState.EraseBool("Luna.Capture");
 #else
+            for(int pass=1;pass<=3;pass++)
+                if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-lunaSaveCheck"+pass)>=0)
+                {
+                    try { CheckWardrobeSave(pass);Application.Quit(); }
+                    catch(System.Exception ex){Debug.LogException(ex);Application.Quit(1);}
+                    return;
+                }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-lunaTables")>=0)
             {
                 StartCoroutine(CaptureTables());

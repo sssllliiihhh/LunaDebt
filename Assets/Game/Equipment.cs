@@ -10,6 +10,7 @@ namespace Luna
         // Keep the original 21 purchase bits, seven pairs of style bits and dye at bits 14–16.
         // Each category gets a third style bit above the dye for the new cuts.
         public const int WardrobePieces=30, SuitCategory=5, CompactHair=WardrobePieces+7;
+        public const int WardrobeMask=(1<<WardrobePieces)-1;
         public static int ClothingCategory(int piece)=>piece<21?piece/3:piece<28?piece-21:SuitCategory;
         public static int ClothingStyle(int piece)=>piece<21?piece%3+1:piece<28?4:piece-23;
         public static int ClothingId(int category,int style)=>style<=3?category*3+style-1:style==4?21+category:23+style;
@@ -39,7 +40,7 @@ namespace Luna
             // Cosmetic preferences belong to the player's device and never affect stakes or payouts.
             if(g.clothesLoaded)return;
             g.clothesLoaded=true;
-            g.clothesOwned=unlocked&((1<<WardrobePieces)-1);
+            g.clothesOwned|=unlocked&WardrobeMask;
         }
 
         void RestoreOutfit(Guest g,int selected)

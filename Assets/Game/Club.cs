@@ -273,6 +273,7 @@ namespace Luna
 
         void Exit(string reason = "")
         {
+            wardrobe?.Confirm(Me);
             SetControls(-1, false);
             Mute();
             CloseShop();
@@ -325,32 +326,37 @@ namespace Luna
                     ReceiveVoice(packet);
             }
 
+            if(newest!=null && seat>=0)
+            {
+                // A final snapshot may confirm a purchase just before the host closes the room.
+                if(newest.Length<2 || newest[1]!=Wire.Protocol)
+                {
+                    Exit("Версии игры различаются. Обновите игру у всех");
+                    return;
+                }
+                try
+                {
+                    game=Orbit.Read(Wire.Body(newest));
+                    joining=menu=false;
+                }
+                catch(System.IO.IOException)
+                {
+                    Exit("Не удалось прочитать состояние комнаты. Попробуйте ещё раз");
+                    return;
+                }
+                catch(System.IO.InvalidDataException)
+                {
+                    Exit("Состояние комнаты повреждено");
+                    return;
+                }
+            }
+
             if (wire.closed || local?.error!=null || (joining && Time.realtimeSinceStartup - joinTime > 9))
             {
                 Debug.LogWarning("LAN: "+(local?.error??wire.error));
                 Exit(!joining?"Связь с ведущим потеряна":creating?"Сервер недоступен. Проверьте порт 39714":
                     wire.connected?"Проверьте код комнаты и версию игры":"Проверьте IP ведущего и общую сеть Wi-Fi");
                 return;
-            }
-
-            if(newest==null || seat<0)return;
-            if(newest.Length<2 || newest[1]!=Wire.Protocol)
-            {
-                Exit("Версии игры различаются. Обновите игру у всех");
-                return;
-            }
-            try
-            {
-                game=Orbit.Read(Wire.Body(newest));
-                joining=menu=false;
-            }
-            catch(System.IO.IOException)
-            {
-                Exit("Не удалось прочитать состояние комнаты. Проверьте версию игры");
-            }
-            catch(System.IO.InvalidDataException)
-            {
-                Exit("Состояние комнаты повреждено");
             }
         }
 
@@ -365,7 +371,10 @@ namespace Luna
         void Act(int action)
         {
             if (wire == null)
+            {
                 game.Action(seat, action, stake);
+                if(action>=140 && action<178)SyncWardrobe();
+            }
             else
                 wire.Action(action,stake);
         }

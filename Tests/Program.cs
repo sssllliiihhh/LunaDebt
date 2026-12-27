@@ -372,6 +372,22 @@ class Check
         reload.Action(0,200,saved.clothesOwned);reload.Action(0,201,saved.outfit|(saved.dye<<14));
         reload.Action(1,200,0);reload.Action(1,201,saved.outfit|(saved.dye<<14));
         Is(reload.team[0].outfit==shopper.outfit && reload.team[0].dye==7 && reload.team[1].outfit==0);
+        reload.Start(0);
+        reload.phase=2;reload.Start(0);
+        Is(reload.round==2 && reload.team[0].clothesOwned==Orbit.WardrobeMask);
+        reload.phase=3;reload.Start(0);
+        Is(reload.round==1 && reload.team[0].clothesOwned==Orbit.WardrobeMask && reload.team[1].clothesOwned==0);
+        reload.round=18;reload.phase=2;reload.Start(0);
+        Is(reload.round==1 && reload.team[0].clothesOwned==Orbit.WardrobeMask);
+        reload.tickets=0;
+        reload.team[0].x=Orbit.ShopX;reload.team[0].z=Orbit.ShopZ;
+        for(int style=1;style<=6;style++)
+        {
+            int piece=Orbit.ClothingId(Orbit.SuitCategory,style);
+            reload.Action(0,140+piece,0);
+            Is(Orbit.WornStyle(reload.team[0].outfit,Orbit.SuitCategory)==style && reload.tickets==0);
+        }
+        Console.WriteLine("PASS all six suits after day change, failure and full campaign restart at zero tickets");
         Console.WriteLine("PASS 30 garments, mixed styles, hat fit, dye, network snapshot and profile restore");
         Is(!styleRoom.AtShopCounter(dressed));
         dressed.x=Orbit.ShopX+1.6f;dressed.z=-2.6f;

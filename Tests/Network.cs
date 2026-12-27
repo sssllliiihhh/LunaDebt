@@ -123,6 +123,13 @@ static class Network
                 for(int frame=0;frame<300;frame++){o=Next();if(o.route==stop)return;}
                 throw new Exception("Travel failed "+o.route);
             }
+            int tuxedo=Orbit.ClothingId(Orbit.SuitCategory,6);
+            clients[1].Action(200,1<<tuxedo);
+            clients[1].Action(201,Orbit.TryOn(0,tuxedo));
+            for(int i=0;i<30 && !o.team[1].styleLoaded;i++)o=Next();
+            if(o.team[1].clothesOwned!=(1<<tuxedo) || Orbit.WornStyle(o.team[1].outfit,Orbit.SuitCategory)!=6 ||
+                o.team[2].clothesOwned!=0 || o.tickets!=3)throw new Exception("Permanent wardrobe replication");
+            Console.WriteLine("PASS personal tuxedo restored over TCP without spending team tickets");
             clients[1].Action(Orbit.EmoteAction,0);
             clients[2].Action(Orbit.EmoteAction+2,0);
             for(int i=0;i<30;i++)

@@ -31,23 +31,93 @@ namespace Luna
             ClearFitting();
         }
 
+        // The permanent collection only grows. Equipping a costume or taking it off
+        // changes the selected look without replacing the player's collection.
+        sealed class WardrobeProfile
+        {
+            readonly string path;
+            public int owned { get; private set; }
+            public int look { get; private set; }
+            public bool unsaved { get; private set; }
+            float retryAt;
+            public WardrobeProfile():this(System.IO.Path.Combine(Application.persistentDataPath,"wardrobe.v1"),
+                PlayerPrefs.GetInt("wardrobe_owned"),PlayerPrefs.GetInt("wardrobe_look")) {}
+
+            public WardrobeProfile(string file,int legacyOwned,int legacyLook)
+            {
+                path=file;
+                bool primary=Read(path,out int unlocked,out int selected);
+                bool backup=Read(path+".bak",out int spare,out int previous);
+                owned=unlocked|spare|(legacyOwned&Orbit.WardrobeMask);
+                look=primary?selected:backup?previous:legacyLook;
+                if(owned!=unlocked || owned!=spare || (owned!=0 || look!=0) && (!primary || !backup))Save();
+            }
+
+            static bool Read(string file,out int purchases,out int selected)
+            {
+                purchases=selected=0;
+                try
+                {
+                    if(!System.IO.File.Exists(file))return false;
+                    var fields=System.IO.File.ReadAllText(file).Split('|');
+                    if(fields.Length!=3 || fields[2]!="v1" ||
+                        !int.TryParse(fields[0],out int mask) || mask<0 || mask>Orbit.WardrobeMask ||
+                        !int.TryParse(fields[1],out int style) || style<0 || style>0xffffff)return false;
+                    purchases=mask;selected=style;
+                    return true;
+                }
+                catch(System.Exception ex) when(ex is System.IO.IOException || ex is System.UnauthorizedAccessException)
+                {
+                    Debug.LogWarning("Wardrobe read failed: "+ex.Message);
+                    return false;
+                }
+            }
+
+            void Save()
+            {
+                try
+                {
+                    // Another game instance can also have bought clothes on this device.
+                    Read(path,out int current,out _);
+                    Read(path+".bak",out int spare,out _);
+                    owned|=current|spare;
+                    string data=owned+"|"+look+"|v1";
+                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+                    System.IO.File.WriteAllText(path,data);
+                    System.IO.File.WriteAllText(path+".bak",data);
+                    unsaved=false;
+                }
+                catch(System.Exception ex) when(ex is System.IO.IOException || ex is System.UnauthorizedAccessException)
+                {
+                    unsaved=true;
+                    retryAt=Time.realtimeSinceStartup+5;
+                    Debug.LogWarning("Wardrobe save failed: "+ex.Message);
+                }
+            }
+            public void Confirm(Guest g)
+            {
+                if(g==null || !g.clothesLoaded || !g.styleLoaded)return;
+                int combined=owned|(g.clothesOwned&Orbit.WardrobeMask);
+                int selected=(g.clothesOwned&owned)==owned?g.outfit|(g.dye<<14):look;
+                if(combined==owned && selected==look && (!unsaved || Time.realtimeSinceStartup<retryAt))return;
+                owned=combined;look=selected;
+                Save();
+            }
+        }
+        WardrobeProfile wardrobe;
         void SyncWardrobe()
         {
             var g=Me;
             if(menu || g==null)return;
-            int owned=PlayerPrefs.GetInt("wardrobe_owned"),look=PlayerPrefs.GetInt("wardrobe_look");
+            wardrobe??=new WardrobeProfile();
             void Send(int action,int value)
             {
                 if(wire==null)game.Action(seat,action,value);
                 else wire.Action(action,value);
             }
-            if(!g.clothesLoaded){Send(200,owned);return;}
-            if(!g.styleLoaded){Send(201,look);return;}
-            int selected=g.outfit|(g.dye<<14);
-            if(owned==g.clothesOwned && look==selected)return;
-            PlayerPrefs.SetInt("wardrobe_owned",g.clothesOwned);
-            PlayerPrefs.SetInt("wardrobe_look",selected);
-            PlayerPrefs.Save();
+            if(!g.clothesLoaded)Send(200,wardrobe.owned);
+            if(g.clothesLoaded && !g.styleLoaded)Send(201,wardrobe.look);
+            wardrobe.Confirm(g);
         }
 
         static void LockOfHair(Hall h,float x,float y,float z,float w,float height,float depth,float tilt,int tint)
