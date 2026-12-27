@@ -9,201 +9,254 @@ namespace Luna
     {
         sealed class GameBoard
         {
-            public Transform root, wheel, penguin;
-            public float penguinPosition;
-            public int turn=-1;
-            public TextMesh title, status;
-            public TextMesh[] labels;
-            public Transform[] buttons;
-            public int columns;
-            public float dx,dy;
+            public Transform root,wheel,penguin,flipperL,flipperR,dragon,flame,splash;
+            public TextMesh status;
+            public int turn=-1,previousMask;
+            public bool resting;
+            public float step;
+            public readonly Transform[] buttons,prizes;
+            public readonly MeshFilter[] surface;
+            public readonly TextMesh[] labels;
+            public readonly Vector3[] centres;
+            public readonly float[] opened;
+            public Mesh closed,highlight,success,failure,gem,danger;
+            public readonly MeshFilter[] finds;
+            public MeshFilter[] cards;
+            public Vector2 half;
+            public GameBoard(int count)
+            {
+                centres=new Vector3[count];buttons=new Transform[count];prizes=new Transform[count];
+                finds=new MeshFilter[count];surface=new MeshFilter[count];labels=new TextMesh[count];opened=new float[count];
+            }
         }
         readonly GameBoard[] gameBoards=new GameBoard[Orbit.X.Length];
         int mineCount=3;
         static readonly string[] ColorChoices={"МЯТА","СИНИЙ","РОЗА","ЯНТАРЬ"};
+        static readonly int[] WheelTints={0x36d5a6,0x588df8,0xf94f80,0xffae39};
+        static readonly float[] WheelCentres={21.5f,57.5f,81.5f,95.5f};
         static void BoardCamera(int kind,ref Vector3 target,out Vector3 destination,out float fov)
         {
-            target+=new Vector3(0,.08f,.04f);
-            destination=target+new Vector3(0,3.35f,-2.16f);
-            fov=43;
+            bool tall=kind==Orbit.Dragon;
+            bool wide=kind==Orbit.IceWalk || kind==Orbit.ColorWheel;
+            target+=new Vector3(kind==Orbit.IceWalk?-.144f:kind==Orbit.ColorWheel?-.066f:0,tall?.32f:.13f,.03f);
+            destination=target+(tall?new Vector3(0,3.1f,-3.15f):wide?new Vector3(0,2.95f,-2.75f):new Vector3(0,3.56f,-1.93f));
+            fov=tall?44:wide?43:42;
         }
+
+        static Vector3 CellCentre(int kind,int i)
+        {
+            switch(kind)
+            {
+                case Orbit.IceWalk:
+                    int col=i<4?i:7-i;
+                    return new Vector3((col-1.5f)*.572f+.133f,1.126f,(i<4?-.53f:.315f)+.069f*Mathf.Sin(i*4));
+                case Orbit.Dragon:return new Vector3((i%3-1)*.565f,1.12f+.19f*(i/3),-.784f+.444f*(i/3));
+                case Orbit.DrawPoker:return new Vector3((i-1.5f)*.605f,1.121f,-.086f);
+                case Orbit.Baccarat:return new Vector3((i-1)*.784f,1.124f,-.718f);
+                case Orbit.ColorWheel:return new Vector3((i-1.5f)*.63f,1.13f,-.763f);
+                case Orbit.Keno:return new Vector3((i%5-2)*.454f,1.12f,.62f-i/5*.449f);
+                default:return new Vector3((i%5-2)*.397f,1.12f,.73f-i/5*.373f);
+            }
+        }
+
         void BuildBoardCabinet(int id)
         {
             int kind=Orbit.Kind(id);
-            int cols=kind==Orbit.Keno || kind==Orbit.Mines?5:kind==Orbit.Dragon || kind==Orbit.Baccarat?3:4;
-            int count=kind==Orbit.Keno?20:kind==Orbit.Mines?25:kind==Orbit.Dragon?12:kind==Orbit.IceWalk?8:
-                kind==Orbit.Baccarat?3:4;
-            int rows=(count+cols-1)/cols;
+            int count=kind==Orbit.Keno?20:kind==Orbit.Mines?25:kind==Orbit.Dragon?12:kind==Orbit.IceWalk?8:kind==Orbit.Baccarat?3:4;
+            var v=gameBoards[id]=new GameBoard(count);
             var h=new Hall();
-            h.Box(P(0,.26f,0),2.32f,.52f,.84f,Dark);
-            h.Box(P(0,1.82f,.12f),3.08f,2.73f,.54f,0x362541);
-            h.Box(P(0,1.82f,-.175f),2.98f,2.64f,.075f,Gold);
-            h.Box(P(0,1.82f,-.218f),2.87f,2.52f,.045f,0x151a32);
-            int accent=kind==Orbit.Mines || kind==Orbit.Dragon?0xec765e:Mint;
-            for(int i=-1;i<=1;i+=2)h.Box(P(i*1.421f,1.82f,-.249f),.028f,2.48f,.025f,accent);
-            var root=MeshObject(Orbit.Names[kind],h,tableRoots[id]);
-            root.position=Centre(id)-Vector3.up*1.09f;
-            var v=gameBoards[id]=new GameBoard{root=root,columns=cols,dx=2.62f/cols,dy=Mathf.Min(.38f,1.88f/rows),
-                buttons=new Transform[count],labels=new TextMesh[count]};
-            v.title=Inscription(root,Orbit.Names[kind],new Vector3(0,2.92f,-.26f),kind==Orbit.IceWalk?.169f:.196f,accent);
-            v.status=Inscription(root,"",new Vector3(0,.67f,-.27f),.143f,Gold);
-            if(kind==Orbit.ColorWheel)
+            BuildInlay(h,kind);
+            v.root=MeshObject(Orbit.Names[kind],h,tableRoots[id]);
+            v.root.position=Centre(id)-Vector3.up*1.09f;
+            for(int i=0;i<count;i++)v.centres[i]=CellCentre(kind,i);
+            float top=kind==Orbit.Dragon?2.02f:1.3f;
+            v.status=Inscription(v.root,"",new Vector3(0,top,1.027f),.124f,0xffdf9d,54);
+            Inscription(v.root,Orbit.Names[kind],new Vector3(0,.79f,-1.182f),.139f,0xffdf9d);
+            switch(kind)
             {
-                var wheel=new Hall();
-                int[] colors={0x4acdaa,0x4381ec,0xe85b85,0xffb853};
-                int[] limits={43,72,91,100};
-                for(int n=0;n<100;n++)
-                {
-                    float a=n*Tau/100,b=(n+1)*Tau/100;
-                    int color=n<limits[0]?0:n<limits[1]?1:n<limits[2]?2:3;
-                    wheel.Tri(V.Zero,P(.665f*Mathf.Sin(a),.665f*Mathf.Cos(a),0),P(.665f*Mathf.Sin(b),.665f*Mathf.Cos(b),0),colors[color]);
-                }
-                wheel.Halo(P(0,0,-.01f),.69f,.029f,Gold);
-                wheel.Halo(P(0,0,-.018f),.075f,.075f,Dark,16);
-                v.wheel=MeshObject("Colored wheel",wheel,root);
-                v.wheel.localPosition=new Vector3(0,1.56f,-.295f);
-                Inscription(root,"▼",new Vector3(0,2.21f,-.33f),.18f,Ice);
+                case Orbit.IceWalk:BuildCrossing(v);break;
+                case Orbit.DrawPoker:case Orbit.Baccarat:BuildCardTable(v,kind);break;
+                case Orbit.ColorWheel:BuildMoneyWheel(v);break;
+                default:BuildTiles(v,kind);break;
             }
-            if(kind==Orbit.IceWalk)
-            {
-                var bird=new Hall();
-                bird.Halo(V.Zero,.17f,.17f,Ink,24);
-                bird.Halo(P(0,-.036f,-.011f),.12f,.12f,Ice,20);
-                bird.Halo(P(0,.102f,-.016f),.09f,.09f,Ink,18);
-                bird.Tri(P(-.041f,.068f,-.023f),P(.041f,.068f,-.023f),P(0,.031f,-.023f),Gold);
-                v.penguin=MeshObject("Penguin",bird,root);
-            }
-            var key=new Hall();
-            key.Box(V.Zero,v.dx-.047f,v.dy-.044f,.039f,0x436576);
-            for(int i=0;i<count;i++)
-            {
-                var button=v.buttons[i]=i==0?MeshObject("Cell",key,root):Instantiate(v.buttons[0],root);
-                button.localPosition=BoardCell(v,i);
-            }
-            for(int i=0;i<count;i++)
-                v.labels[i]=Inscription(v.buttons[i],"",new Vector3(0,0,-.027f),kind==Orbit.ColorWheel?.106f:.146f,Ice);
         }
-        static Vector3 BoardCell(GameBoard v,int i)=>new Vector3((i%v.columns-(v.columns-1)*.5f)*v.dx,2.62f-i/v.columns*v.dy,-.285f);
+
         void DrawBoardCabinet(int id,Play p,float time)
         {
             var v=gameBoards[id];
             int kind=Orbit.Kind(id);
-            bool active=p.owner>=0;
-            bool settled=active && p.gross>=0;
-            bool showResult=settled && time>=p.duration-.12f;
-            float reveal=settled?Mathf.Clamp01(1-(p.duration-time)/.72f):0;
-            if(v.turn!=p.turn)
+            bool active=p.owner>=0,settled=active && p.gross>=0;
+            bool rest=kind!=Orbit.Dragon && kind!=Orbit.IceWalk && kind!=Orbit.ColorWheel &&
+                      (!active || settled && time>p.duration+1.2f);
+            if(v.turn==p.turn && v.resting && rest)return;
+            v.resting=rest;
+            if(v.turn!=p.turn || !active && v.previousMask!=0)
             {
-                v.turn=p.turn;
-                v.penguinPosition=0;
+                v.turn=p.turn;v.step=0;v.previousMask=0;
+                for(int i=0;i<v.opened.Length;i++)v.opened[i]=-10;
             }
-            v.status.text=showResult?p.dealer:kind==Orbit.IceWalk && active && p.c>0?"×"+(Orbit.BoardRate(kind,p)/100f).ToString("0.00"):"";
-            if(v.wheel!=null)
+            float result=settled?time-p.duration:-100;
+            string status=Orbit.Names[kind];
+            if(settled && result>=-.06f)status=p.dealer;
+            else if(active && Orbit.CashBoard(kind) && p.c>0)
+                status="×"+(Orbit.BoardRate(kind,p)/100f).ToString("0.00")+"   /   "+((long)p.bet*Orbit.BoardRate(kind,p)/100);
+            else if(active && kind==Orbit.Keno)status="ВЫБРАНО   "+Orbit.CountBits(p.a)+" / 5";
+            else if(active && kind==Orbit.Mines)status="МИН   "+p.added;
+            if(kind==Orbit.ColorWheel)status=settled && result>=0?"×"+Orbit.ColorRates[p.b]:"?";
+            if(v.status.text!=status)v.status.text=status;
+            switch(kind)
             {
-                float u=active?Mathf.Clamp01(time/p.duration):0;
-                float sector=active?new[]{21.5f,57.5f,81.5f,95.5f}[p.b]:0;
-                v.wheel.localRotation=Quaternion.Euler(0,0,(1080+3.6f*sector)*(1-Mathf.Pow(1-u,2.7f)));
+                case Orbit.IceWalk:AnimateCrossing(v,p,result);break;
+                case Orbit.ColorWheel:SpinMoneyWheel(v,p,time);break;
+                case Orbit.DrawPoker:case Orbit.Baccarat:DealBoard(v,kind,p,time,result);break;
+                default:RevealTiles(v,kind,p,time,result);break;
             }
-            if(v.penguin!=null)
-            {
-                float target=Mathf.Clamp(p.c,0,8);
-                v.penguinPosition=Mathf.MoveTowards(v.penguinPosition,target,Time.deltaTime*3.2f);
-                float step=Mathf.Max(0,v.penguinPosition-1);
-                int from=Mathf.FloorToInt(step),to=Mathf.Min(from+1,7);
-                float fraction=step-from;
-                float drop=showResult && p.dealer=="Лёд проломился"?Mathf.Clamp01((time-p.duration+.12f)*3):0;
-                v.penguin.localPosition=Vector3.Lerp(BoardCell(v,from),BoardCell(v,to),fraction)
-                    +new Vector3(0,-.62f+.22f*Mathf.Sin(fraction*Mathf.PI)-drop*.32f,-.08f);
-                v.penguin.localRotation=Quaternion.Euler(0,0,drop*68);
-            }
-            for(int i=0;i<v.labels.Length;i++)
-            {
-                int bit=1<<i;
-                bool marked=active && (p.a&bit)!=0;
-                int order=(i*7)%v.labels.Length;
-                bool shown=kind==Orbit.Keno?settled && reveal>=(order+.5f)/v.labels.Length:showResult;
-                bool revealed=shown && (p.b&bit)!=0;
-                float jump=0;
-                if(kind==Orbit.Keno && revealed)
-                    jump=.10f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((reveal-(order+.5f)/v.labels.Length)*5));
-                string label=(i+1).ToString();
-                if(kind==Orbit.Keno || kind==Orbit.Mines || kind==Orbit.Dragon)
-                {
-                    if(revealed)label=kind==Orbit.Keno?"◆":"×";
-                    else if(marked)label="✓";
-                }
-                else if(kind==Orbit.Baccarat)
-                {
-                    label=i==0?"ИГРОК":i==1?"БАНКИР":"НИЧЬЯ";
-                    if(showResult && i<2)label=(i==0?p.a:p.b).ToString();
-                    marked=false;
-                }
-                else if(kind==Orbit.ColorWheel)
-                {
-                    label=ColorChoices[i]+" ×"+Orbit.ColorRates[i];
-                    marked=active && (showResult?p.b==i:p.added==i);
-                }
-                else if(kind==Orbit.IceWalk)
-                {
-                    label=i+1==p.c?"♟":i<p.c?"·":i==p.c?"→":"◇";
-                    marked=i<p.c;
-                }
-                else if(kind==Orbit.DrawPoker && p.cards.Length==4)
-                {
-                    int card=p.cards[i]-'A';
-                    label="A23456789TJQK"[card%13].ToString()+"♠♥♦♣"[card/13];
-                }
-                v.labels[i].text=label;
-                v.labels[i].color=Tone(revealed?(marked && kind==Orbit.Keno?Mint:Rose):marked?Gold:Ice);
-                v.buttons[i].localPosition=BoardCell(v,i)+Vector3.back*((marked?.025f:0)+jump);
-                v.buttons[i].localRotation=Quaternion.Euler(jump*220,0,0);
-            }
+            v.previousMask=active?p.a:0;
         }
-        void BoardButtons(int id,float middle,bool viewing)
+
+        // Pick the closest raised surface, including the four different tower heights.
+        static int HitBoard(GameBoard v,Ray ray)
         {
+            int selected=-1;
+            float best=float.PositiveInfinity;
+            for(int i=0;i<v.centres.Length;i++)
+            {
+                Vector3 centre=v.centres[i];
+                if(v.cards!=null && v.cards.Length==4)centre=v.cards[i].transform.localPosition;
+                if(!new Plane(v.root.up,v.root.TransformPoint(centre)).Raycast(ray,out float d) || d>=best)continue;
+                var delta=v.root.InverseTransformPoint(ray.GetPoint(d))-centre;
+                if(Mathf.Abs(delta.x)>v.half.x || Mathf.Abs(delta.z)>v.half.y)continue;
+                best=d;selected=i;
+            }
+            return selected;
+        }
+
+        bool ChooseBoard(int id,int i)
+        {
+            if(i<0 || watch>=0 || i>=gameBoards[id].centres.Length)return false;
             var p=game.tables[id];
-            var v=gameBoards[id];
             int kind=Orbit.Kind(id);
             bool live=p.owner==seat && p.gross<0;
-            if(viewing)return;
-            if(!live && p.Busy)return;
-            bool chooseAtStart=kind==Orbit.Baccarat || kind==Orbit.ColorWheel;
-            string action=kind==Orbit.Keno?"РОЗЫГРЫШ":kind==Orbit.DrawPoker?"ДОБОР":"ЗАБРАТЬ";
-            if(live && Btn(middle-89,460,178,action,teal,44))ActAt(id,Orbit.Collect);
-            if(!live && !chooseAtStart)
+            if(!live && (p.Busy || (kind!=Orbit.Baccarat && kind!=Orbit.ColorWheel)))return false;
+            if(kind==Orbit.DrawPoker && p.age<.94f)return false;
+            if(kind==Orbit.Keno && Orbit.CountBits(p.a)>=5 && (p.a&(1<<i))==0)return false;
+            if(kind==Orbit.Dragon && i/3!=p.c || kind==Orbit.IceWalk && i!=p.c ||
+               kind==Orbit.Mines && (p.a&(1<<i))!=0)return false;
+            var v=gameBoards[id];
+            if(Me.stake>0 && Me.table!=id){Hint("Сначала завершите игру за своим столом");return false;}
+            Vector3 at=v.root.TransformPoint(v.centres[i]);
+            Reach(at);
+            AudioSource.PlayClipAtPoint(click,at,.4f);
+            ActAt(id,kind==Orbit.Dragon?i%3:kind==Orbit.IceWalk?0:i);
+            return true;
+        }
+
+
+        Transform boardConsole,mainKey,mineDial;
+        TextMesh keyText,dialText;
+        int priorCount;
+        Transform ConsoleKey(Transform parent,float w,float x,int color,string caption,out TextMesh label)
+        {
+            var h=new Hall();
+            h.Cap(w,47,12,0,7,Onyx);
+            h.Cap(w-2,44,10,-1,1,Brass);
+            h.Cap(w-5,41,9,-4,3,Shade(color,1.26f));
+            h.Cap(w-7,38,8,-6,2,color);
+            var button=MeshObject("Key",h,parent);
+            button.localPosition=Vector3.right*x;
+            label=Print(button,caption,0,-7,17,cream);
+            return button;
+        }
+        void PrepareConsole()
+        {
+            boardConsole=new GameObject("Table controls").transform;
+            boardConsole.SetParent(cam.transform,false);
+            mainKey=ConsoleKey(boardConsole,168,0,0x08654e,"НАЧАТЬ",out keyText);
+            var meter=new Hall();
+            meter.Cap(203,48,12,2,6,Onyx);
+            meter.Cap(200,45,12,1,1,Brass);
+            meter.Cap(197,42,11,0,1,0x191c35);
+            mineDial=MeshObject("Mines",meter,boardConsole);
+            mineDial.localPosition=Vector3.left*89;
+            dialText=Print(mineDial,"",0,-2,16,Champagne);
+            ConsoleKey(mineDial,46,-79,0x463454,"−",out _);
+            ConsoleKey(mineDial,46,79,0x463454,"+",out _);
+        }
+        void UpdateConsole(int id,bool enabled)
+        {
+            int kind=enabled?Orbit.Kind(id):-1;
+            bool show=Orbit.IsBoard(kind) && kind!=Orbit.ColorWheel && kind!=Orbit.Baccarat;
+            bool live=false;
+            if(show)
             {
-                if(kind==Orbit.Mines)
-                {
-                    if(Btn(middle-180,459,40,"−",tile,43))mineCount=Mathf.Max(1,mineCount-1);
-                    Text(middle-139,459,111,43,"МИН  "+mineCount,15,gold);
-                    if(Btn(middle-27,459,40,"+",tile,43))mineCount=Mathf.Min(24,mineCount+1);
-                }
-                if(Btn(middle+25,459,158,"НАЧАТЬ",teal,43))ActAt(id,kind==Orbit.Mines?mineCount-1:0);
+                var p=game.tables[id];
+                live=p.owner==seat && p.gross<0;
+                show=live?(kind==Orbit.DrawPoker?p.age>=.94f:kind==Orbit.Keno?p.a!=0:p.c>0):!p.Busy;
             }
-            string guide=kind==Orbit.Keno?"Выберите до пяти плиток":kind==Orbit.DrawPoker?"Отметьте карты, которые хотите оставить":
-                kind==Orbit.IceWalk?"Нажмите на следующую льдину":kind==Orbit.Dragon?"Выберите плитку в текущем ряду":
-                kind==Orbit.Mines?"Открывайте клетки или заберите выплату":kind==Orbit.ColorWheel?"Нажмите на цвет":"Выберите исход";
-            Text(middle-258,506,516,27,guide,14,cream);
-            var input=Event.current;
-            if(input.type!=EventType.MouseDown || input.button!=0 || input.mousePosition.y<82 || input.mousePosition.y>451)return;
-            Vector3 pixel=GUI.matrix.MultiplyPoint3x4(input.mousePosition);
-            var ray=cam.ScreenPointToRay(new Vector3(pixel.x,Screen.height-pixel.y,0));
-            if(!new Plane(v.root.forward,v.root.TransformPoint(new Vector3(0,0,-.31f))).Raycast(ray,out float distance))return;
-            var point=v.root.InverseTransformPoint(ray.GetPoint(distance));
-            for(int i=0;i<v.buttons.Length;i++)
+            if(!show)
             {
-                var center=BoardCell(v,i);
-                if(Mathf.Abs(point.x-center.x)>v.dx*.47f || Mathf.Abs(point.y-center.y)>v.dy*.45f)continue;
-                if(live && kind==Orbit.Dragon && i/3!=p.c)return;
-                if(live && kind==Orbit.IceWalk && i!=p.c)return;
-                if(live || chooseAtStart)
-                {
-                    Reach(v.buttons[i].position);
-                    ActAt(id,kind==Orbit.Dragon?i%3:kind==Orbit.IceWalk?0:i);
-                    input.Use();
-                }
+                if(boardConsole!=null && boardConsole.gameObject.activeSelf)boardConsole.gameObject.SetActive(false);
                 return;
             }
+            if(boardConsole==null)PrepareConsole();
+            boardConsole.gameObject.SetActive(true);
+            var safe=Screen.safeArea;
+            float px=Mathf.Min(safe.height/540,safe.width/940);
+            float unit=.5f*Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad*.5f)*px/Screen.height;
+            boardConsole.position=cam.ScreenToWorldPoint(new Vector3(safe.center.x,safe.center.y-209*px,.25f));
+            boardConsole.localScale=new Vector3(unit,unit,unit*.15f);
+            bool dial=!live && kind==Orbit.Mines;
+            mineDial.gameObject.SetActive(dial);
+            if(priorCount!=mineCount)
+            {
+                priorCount=mineCount;
+                dialText.text="МИН   "+mineCount;
+            }
+            mainKey.localPosition=Vector3.right*(dial?106:0);
+            string caption=!live?"НАЧАТЬ":kind==Orbit.Keno?"РОЗЫГРЫШ":kind==Orbit.DrawPoker?"ДОБОР":"ЗАБРАТЬ";
+            if(keyText.text!=caption)keyText.text=caption;
+        }
+        bool PressConsole(int id,Ray ray)
+        {
+            if(boardConsole==null || !boardConsole.gameObject.activeSelf)return false;
+            if(!new Plane(boardConsole.forward,boardConsole.position).Raycast(ray,out float d))return false;
+            var point=boardConsole.InverseTransformPoint(ray.GetPoint(d));
+            if(Mathf.Abs(point.y)>25)return false;
+            bool dial=mineDial.gameObject.activeSelf;
+            var p=game.tables[id];
+            if(Me.stake>0 && Me.table!=id){Hint("Сначала завершите игру за своим столом");return true;}
+            if(Mathf.Abs(point.x-mainKey.localPosition.x)<=85)
+            {
+                if(p.owner==seat && p.gross<0)ActAt(id,Orbit.Collect);
+                else if(!p.Busy)ActAt(id,dial?mineCount-1:0);
+            }
+            else if(dial && Mathf.Abs(point.x-mineDial.localPosition.x)<=103)
+            {
+                float x=point.x-mineDial.localPosition.x;
+                if(Mathf.Abs(x)>52)mineCount=Mathf.Clamp(mineCount+(x>0?1:-1),1,24);
+            }
+            else return false;
+            AudioSource.PlayClipAtPoint(click,boardConsole.position,.5f);
+            return true;
+        }
+
+        void BoardButtons(int id,float middle,bool viewing)
+        {
+            if(viewing)return;
+            var p=game.tables[id];
+            int kind=Orbit.Kind(id);
+            bool live=p.owner==seat && p.gross<0;
+            if(!live && p.Busy)return;
+            string guide=kind==Orbit.Keno?"Выберите до пяти номеров":kind==Orbit.DrawPoker?"Коснитесь карт, которые хотите оставить":
+                kind==Orbit.IceWalk?"Коснитесь подсвеченной льдины":kind==Orbit.Dragon?"Выберите ступень в светящемся ряду":
+                kind==Orbit.Mines?"Открывайте ячейки до первой мины":kind==Orbit.ColorWheel?"Поставьте на цвет":"Выберите исход";
+            Rounded(middle-182,508,364,27,8,navy);
+            Text(middle-182,508,364,27,guide,14,cream);
+            var input=Event.current;
+            if(input.type!=EventType.MouseDown || input.button!=0 || input.mousePosition.y<82)return;
+            Vector3 pixel=GUI.matrix.MultiplyPoint3x4(input.mousePosition);
+            var ray=cam.ScreenPointToRay(new Vector3(pixel.x,Screen.height-pixel.y,0));
+            if(PressConsole(id,ray) || input.mousePosition.y<=452 && ChooseBoard(id,HitBoard(gameBoards[id],ray)))input.Use();
         }
     }
 }

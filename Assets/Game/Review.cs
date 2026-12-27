@@ -14,6 +14,11 @@ namespace Luna
                 return;
             UnityEditor.SessionState.EraseBool("Luna.Capture");
 #else
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-lunaTables")>=0)
+            {
+                StartCoroutine(CaptureTables());
+                return;
+            }
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-lunaWardrobe")>=0)
             {
                 StartCoroutine(CaptureWardrobe());
@@ -45,7 +50,7 @@ namespace Luna
             yield return new WaitForSecondsRealtime(delay);
             yield return new WaitForEndOfFrame();
             Texture2D texture;
-            if(offscreenWardrobe)
+            if(offscreenReview)
             {
                 // With a hidden Windows player there may be no back buffer to read.
                 var target=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
@@ -81,7 +86,78 @@ namespace Luna
             finally { Destroy(texture); }
         }
 
-        bool offscreenWardrobe;
+        bool offscreenReview;
+
+        IEnumerator CaptureTables()
+        {
+            yield return null;
+            seat=game.Add();menu=false;Begin();
+            yield return null;
+            offscreenReview=true;
+            game.round=16;Me.z=4;Act(80);game.Tick(5);Me.z=5;Act(70);game.Tick(3);
+            game.bank=1000000;
+            yield return null;
+            for(int kind=7;kind<=Orbit.Baccarat;kind++)
+            {
+                int id=0;
+                while(Orbit.Kind(id)!=kind)id++;
+                game.level=1;while(game.level<6 && !game.Available(id))game.level++;
+                game.seconds=230;atTable=false;yield return null;
+                Me.x=Orbit.X[id];Me.z=Orbit.Z[id]-2.1f;atTable=true;
+                stake=game.MinBet(id);
+                string file=(Screen.width*2<Screen.height*3?"Tablet-":"Table-")+kind;
+                yield return SaveFrame(file,.78f);
+                var v=gameBoards[id];
+                if(v!=null)
+                    for(int i=0;i<v.centres.Length;i++)
+                    {
+                        var pixel=cam.WorldToScreenPoint(v.root.TransformPoint(v.centres[i]));
+                        var safe=Screen.safeArea;
+                        float unit=Mathf.Min(safe.width/940,safe.height/540);
+                        float y=270+(safe.center.y-pixel.y)/unit;
+                        float x=(pixel.x-safe.x)/unit;
+                        if(y<82 || y>452 || x<221 || x>safe.width/unit-170 || HitBoard(v,cam.ScreenPointToRay(pixel))!=i)
+                            Debug.LogError("Table ray "+kind+" cell "+i+" at "+pixel+" y="+y);
+                    }
+                if(kind==Orbit.Baccarat || kind==Orbit.ColorWheel)ChooseBoard(id,1);
+                else if(v!=null)
+                {
+                    if(kind==Orbit.Mines)
+                    {
+                        for(int n=0;n<2;n++)PressConsole(id,cam.ScreenPointToRay(cam.WorldToScreenPoint(mineDial.TransformPoint(79,0,0))));
+                        if(mineCount!=5)Debug.LogError("Mine selection failed");
+                    }
+                    PressConsole(id,cam.ScreenPointToRay(cam.WorldToScreenPoint(mainKey.position)));
+                }
+                else ActAt(id,0);
+                var p=game.tables[id];
+                if(p.owner!=seat){Debug.LogError("Board start failed "+kind+" at "+Me.z+" level "+game.level);continue;}
+                if(kind==Orbit.Keno || kind==Orbit.DrawPoker)
+                {
+                    yield return new WaitForSecondsRealtime(1);
+                    ChooseBoard(id,0);ChooseBoard(id,2);
+                    if(kind==Orbit.Keno){ChooseBoard(id,11);ChooseBoard(id,16);}
+                    yield return SaveFrame(file+"-Hold",.28f);
+                    PressConsole(id,cam.ScreenPointToRay(cam.WorldToScreenPoint(mainKey.position)));
+                    if(p.gross<0)Debug.LogError("Collect failed "+id);
+                }
+                if(kind==Orbit.IceWalk || kind==Orbit.Dragon)ChooseBoard(id,0);
+                if(kind==Orbit.Mines)
+                {
+                    int count=0;
+                    for(int i=0;count<4;i++)if((p.secret&(1<<i))==0){ChooseBoard(id,i);count++;}
+                    yield return SaveFrame(file+"-Safe",.46f);
+                    for(int i=0;i<25;i++)if((p.secret&(1<<i))!=0){ChooseBoard(id,i);break;}
+                }
+                yield return SaveFrame(file+"-Motion",kind==Orbit.IceWalk?.13f:kind==Orbit.Dragon?.23f:kind<14?1.48f:.44f);
+                if(kind==Orbit.ColorWheel || kind==Orbit.Baccarat)game.Tick(2.4f);
+                yield return SaveFrame(file+"-Result",.63f);
+                game.Tick(25);game.Tick(3);
+            }
+            Debug.Log("Tables capture complete");
+            Application.Quit();
+        }
+
         IEnumerator CaptureWardrobe()
         {
             yield return null;
@@ -89,7 +165,7 @@ namespace Luna
             menu=false;
             Begin();
             yield return null;
-            offscreenWardrobe=true;
+            offscreenReview=true;
             yield return WardrobeReview();
             Debug.Log("Wardrobe capture complete");
             Application.Quit();

@@ -609,6 +609,14 @@ namespace Luna
                     fov = 51;
                 }
 
+                // Match the projection of the tabletop to the safe-area scale of the register.
+                if(kind>=7)
+                {
+                    var safe=Screen.safeArea;
+                    float height=Mathf.Min(safe.height,safe.width*540/940);
+                    if(height>0 && height<Screen.height)
+                        fov=2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(fov*Mathf.Deg2Rad*.5f)*Screen.height/height);
+                }
                 rot = Quaternion.LookRotation(target - destination);
             }
 

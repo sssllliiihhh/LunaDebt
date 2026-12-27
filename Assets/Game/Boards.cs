@@ -36,7 +36,7 @@ namespace Luna
         void ResolveBoard(Guest g,int rate,string message)
         {
             var p=tables[g.table];
-            p.cards=Kind(g.table)==DrawPoker?p.cards:message;
+            if(Kind(g.table)!=DrawPoker && Kind(g.table)!=Baccarat)p.cards=message;
             p.dealer=message;
             p.duration=p.age+.74f;
             Pay(g,(int)((long)p.bet*rate/100),message);
@@ -59,20 +59,29 @@ namespace Luna
             }
             if(kind==Baccarat)
             {
-                int Card()=>Math.Min(10,rng.Next(1,14))%10;
-                int a=Card(), b=Card(), c=Card(), d=Card();
+                string player="",house="";
+                int Card(bool banker)
+                {
+                    int rank=rng.Next(1,14);
+                    char mark="A23456789TJQK"[rank-1];
+                    if(banker)house+=mark;else player+=mark;
+                    return Math.Min(10,rank)%10;
+                }
+                p.added=choice;
+                int a=Card(false), b=Card(false), c=Card(true), d=Card(true);
                 p.a=(a+b)%10;p.b=(c+d)%10;
                 if(Math.Max(p.a,p.b)<8)
                 {
                     if(p.a<=5)
                     {
-                        p.c=Card();p.a=(p.a+p.c)%10;
+                        p.c=Card(false);p.a=(p.a+p.c)%10;
                         int banker=p.b;
                         if(banker<=2 || banker==3 && p.c!=8 || banker==4 && p.c>=2 && p.c<=7 ||
-                           banker==5 && p.c>=4 && p.c<=7 || banker==6 && p.c>=6 && p.c<=7)p.b=(p.b+Card())%10;
+                           banker==5 && p.c>=4 && p.c<=7 || banker==6 && p.c>=6 && p.c<=7)p.b=(p.b+Card(true))%10;
                     }
-                    else if(p.b<=5)p.b=(p.b+Card())%10;
+                    else if(p.b<=5)p.b=(p.b+Card(true))%10;
                 }
+                p.cards=player+"/"+house;
                 int result=p.a==p.b?2:p.a>p.b?0:1;
                 ResolveBoard(g,choice==result?(choice==2?900:choice==0?200:195):result==2?100:0,
                     "Игрок "+p.a+"   •   Банкир "+p.b);

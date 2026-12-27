@@ -59,6 +59,7 @@ namespace Luna
         }
         void SetControls(int id,bool enabled)
         {
+            UpdateConsole(id,enabled);
             bool visible=enabled && id>=0 && id!=4 && Me.stake==0 && (Orbit.Multiplier(id)==1 || game.progress>=3);
             register.gameObject.SetActive(visible);
             if(!visible){registerId=-1;return;}

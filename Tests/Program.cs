@@ -577,6 +577,22 @@ class Check
             o.Action(0,kind==Orbit.Mines?23:0,bet);
             var board=o.tables[t];
             Is(board.owner==0 && o.bank==50000-bet);
+            if(kind==Orbit.Baccarat)
+            {
+                var baccaratHands=board.cards.Split('/');
+                int Total(string hand)
+                {
+                    Is(hand.Length==2 || hand.Length==3);
+                    int total=0;
+                    foreach(char mark in hand)
+                    {
+                        int rank="A23456789TJQK".IndexOf(mark)+1;
+                        Is(rank>0);total+=Math.Min(rank,10);
+                    }
+                    return total%10;
+                }
+                Is(baccaratHands.Length==2 && Total(baccaratHands[0])==board.a && Total(baccaratHands[1])==board.b);
+            }
             if(kind==Orbit.Keno){o.Action(0,0,0);o.Action(0,2,0);o.Action(0,30,0);Is(Orbit.CountBits(board.b)==7 && board.c==Orbit.CountBits(board.a&board.b));}
             if(kind==Orbit.DrawPoker){var before=board.cards;o.Action(0,1,0);o.Action(0,30,0);Is(board.cards[1]==before[1] && board.cards[0]!=before[0]);}
             if(kind==Orbit.IceWalk || kind==Orbit.Dragon || kind==Orbit.Mines)

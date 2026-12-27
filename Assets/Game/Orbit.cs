@@ -59,7 +59,7 @@ namespace Luna
         public static int Kind(int id) => id < 0 ? -1 : kinds[id];
         public static int Multiplier(int id) => id >= 15 && id<=17 ? 3 : 1;
         public static readonly float[] Radius = Array.ConvertAll(kinds,k => k==4 ? 1f : k==2 || k==3 ? 1.25f : 1.8f);
-        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","УТИНЫЕ БЕГА","ВЫШЕ 8","МОНЕТА","НАПЁРСТКИ","ТРИ КОСТИ","ДУЭЛЬ","ПЛИНКО","КРАШ","КЕНО","КОЛЕСО ЦВЕТОВ","ЛЕДЯНОЙ ПЕРЕХОД","БАШНЯ ДРАКОНА","ПОКЕР НА ОДНОГО","САПЁР","БАККАРА"};
+        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","УТИНЫЕ БЕГА","HI-LO","МОНЕТА","НАПЁРСТКИ","ТРИ КОСТИ","ДУЭЛЬ","ПЛИНКО","КРАШ","КЕНО","КОЛЕСО ЦВЕТОВ","ЛЕДЯНОЙ ПЕРЕХОД","БАШНЯ ДРАКОНА","ПОКЕР НА ОДНОГО","САПЁР","БАККАРА"};
         public readonly Play[] tables = new Play[X.Length];
         // One base-six number per column, top symbol in the least significant digit.
         public static int Symbol(int column,int row) => column/(row==0?1:row==1?6:36)%6;
