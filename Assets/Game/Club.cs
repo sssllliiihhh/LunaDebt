@@ -304,6 +304,7 @@ namespace Luna
         {
             SetControls(-1, false);
             Mute();
+            CloseShop();
             Disconnect();
             ResetSpeech();
             seat = watch = -1;
@@ -407,6 +408,12 @@ namespace Luna
 
         void Interact()
         {
+            if(game.AtShop(Me))
+            {
+                if(shopOpen)CloseShop();
+                else {shopOpen=true;wardrobeOpen=false;}
+                return;
+            }
             if(Inside && !atTable && InReach){Act(81);return;}
             int resident=game.NearResident(Me);
             if(resident>=0)Act(95+resident);
@@ -524,7 +531,7 @@ namespace Luna
                 stake=Mathf.Max(20*game.Scale,game.MinBet(0));
                 ClearDraft(-1);
                 promptUntil=0;
-                mapOpen=false;mapTarget=-1;
+                mapOpen=false;mapTarget=-1;CloseShop();
                 confirmEnd=0;
                 watch = -1;
                 atTable = false;
@@ -539,7 +546,8 @@ namespace Luna
             if (watch >= 0 && game.team[watch] == null)
                 watch = -1;
             pad = Vector2.zero;
-            if (!atTable && watch < 0 && !mapOpen)
+            if(shopOpen && (!game.AtShop(Me) || Input.GetKeyDown(KeyCode.Escape)))CloseShop();
+            if (!atTable && watch < 0 && !mapOpen && !shopOpen)
                 Touches();
             else
                 left = right = -1;
@@ -554,7 +562,7 @@ namespace Luna
 
             bool run=!atTable && watch<0 && !mapOpen && (sprintButton || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
             if(run!=fast){fast=run;Act(run?93:94);}
-            if(!atTable && watch<0 && !mapOpen && Input.GetKeyDown(KeyCode.Space))Act(91);
+            if(!atTable && watch<0 && !mapOpen && !shopOpen && Input.GetKeyDown(KeyCode.Space))Act(91);
             if(Inside && !atTable && watch<0 && Input.GetKeyDown(KeyCode.M))mapOpen=!mapOpen;
             if(mapOpen && Input.GetKeyDown(KeyCode.Escape))mapOpen=false;
             if(Input.GetKeyDown(KeyCode.E) && watch<0 && !mapOpen)Interact();

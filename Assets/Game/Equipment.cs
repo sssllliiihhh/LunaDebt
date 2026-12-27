@@ -10,6 +10,12 @@ namespace Luna
         static readonly int[] WardrobeCost={2,3,4};
         public const int WardrobePieces=21;
         public static int ClothingPrice(int piece)=>WardrobeCost[piece%3];
+        public static int TryOn(int outfit,int piece)
+        {
+            if(piece<0 || piece>=WardrobePieces)return outfit;
+            int shift=2*(piece/3);
+            return (outfit&~(3<<shift)) | ((piece%3+1)<<shift);
+        }
         public bool CanDress(Guest g)=>phase==1 && route==Stop.Home && !g.seated && AtShop(g);
 
         void RestoreClothes(Guest g,int unlocked)
@@ -45,7 +51,7 @@ namespace Luna
             }
             int shift=(piece/3)*2,style=piece%3+1;
             int current=(g.outfit>>shift)&3;
-            g.outfit=(g.outfit&~(3<<shift)) | ((current==style?0:style)<<shift);
+            g.outfit=current==style?g.outfit&~(3<<shift):TryOn(g.outfit,piece);
         }
 
         static bool Nearby(Guest a,Guest b)

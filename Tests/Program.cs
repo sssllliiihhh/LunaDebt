@@ -57,7 +57,7 @@ class Check
         room.task = 2;
         room.Action(0, 80, 0);
         Is(room.quota == 1200 && room.bank == 1000);
-        room.team[0].x=-3;room.team[0].z=-2;
+        room.team[0].x=Orbit.ShopX;room.team[0].z=Orbit.ShopZ;
         room.Action(0, 100, 0);
         Is(room.tickets == 1 && room.shields==0 && room.team[0].Packed(Orbit.Shield));
         var leader=room.team[0];
@@ -185,7 +185,7 @@ class Check
         var street=new Orbit(17);
         street.Add();street.Start(0,true);
         var runner=street.team[0];
-        runner.x=-10;runner.z=-2;Is(!street.AtShop(runner));
+        runner.x=Orbit.ShopX;runner.z=Orbit.ShopBack-1;Is(!street.AtShop(runner));
         runner.x=0;runner.z=4;street.Action(0,80,0);street.Tick(5);
         Is(street.route==Orbit.Stop.Entrance);
         street.Action(0,93,0);
@@ -229,7 +229,7 @@ class Check
         Is(scenarios==3 && pairs==15);
         Console.WriteLine("PASS gifts, proximity, double spending, both NPC paths and snapshots");
         var market=new Orbit(88);market.Add();market.Start(0,true);
-        var buyer=market.team[0];buyer.x=-3;buyer.z=-2;
+        var buyer=market.team[0];buyer.x=Orbit.ShopX;buyer.z=Orbit.ShopZ;
         int offered=0;
         for(int day=1;day<=Orbit.Goods.Length;day++)
         {
@@ -249,7 +249,7 @@ class Check
         Is(market.CanCollect(buyer));market.Action(0,81,0);
         Is(market.bank==startingBank+35 && !market.CanCollect(buyer));
         var buffs=new Orbit(123);buffs.Add();buffs.Add();buffs.Start(0);
-        var member=buffs.team[0];member.x=-3;member.z=-2;buffs.tickets=20;
+        var member=buffs.team[0];member.x=Orbit.ShopX;member.z=Orbit.ShopZ;buffs.tickets=20;
         buffs.Action(0,102,0);buffs.Action(0,101,0);
         Is(!member.Owns(Orbit.Coin) && member.Packed(Orbit.Coin) && member.Packed(Orbit.Rewind));
         Enter(buffs);buffs.Action(0,111,0);Is(member.Packed(Orbit.Rewind));
@@ -326,9 +326,22 @@ class Check
         Console.WriteLine("PASS six simultaneous cabinets, private thresholds, cashout and shared settlement");
         var styleRoom=new Orbit(42);styleRoom.Add();styleRoom.Add();styleRoom.Start(0);
         var dressed=styleRoom.team[0];
-        dressed.x=-3;dressed.z=-2;
+        dressed.x=Orbit.ShopX;dressed.z=Orbit.ShopZ;
         styleRoom.Action(0,200,2);styleRoom.Action(0,201,2);
         Is(dressed.outfit==2 && dressed.clothesOwned==2);
+        var appearance=dressed.outfit;
+        int fitting=Orbit.TryOn(appearance,0);
+        Is(fitting==1 && dressed.outfit==appearance && styleRoom.tickets==3 && dressed.clothesOwned==2);
+        dressed.x=-3;dressed.z=-2;
+        styleRoom.Action(0,140,0);styleRoom.Action(0,100,0);
+        Is(styleRoom.tickets==3 && dressed.outfit==appearance && dressed.inventory==0);
+        dressed.x=0;dressed.z=-5;
+        for(int frame=0;frame<20 && dressed.z<3;frame++)styleRoom.Move(dressed,0,1,0,.1f);
+        Is(dressed.z>=3);
+        for(int frame=0;frame<26 && dressed.x>Orbit.ShopX;frame++)styleRoom.Move(dressed,-1,0,-90,.1f);
+        Is(Math.Abs(dressed.x-Orbit.ShopX)<.5f);
+        for(int frame=0;frame<12 && !styleRoom.AtShop(dressed);frame++)styleRoom.Move(dressed,0,-1,180,.1f);
+        Is(styleRoom.AtShop(dressed));
         styleRoom.Action(0,140,0);Is(styleRoom.tickets==1 && dressed.outfit==1 && dressed.clothesOwned==3);
         styleRoom.Action(0,140,0);Is(styleRoom.tickets==1 && dressed.outfit==0);
         styleRoom.Action(0,141,0);styleRoom.Action(0,177,0);
@@ -347,7 +360,7 @@ class Check
         styleRoom.Tick(25);Is(!dressed.Owns(Orbit.Beacon) && ally.photoBuff==0);
         styleRoom.phase=2;styleRoom.Start(0);
         Is(styleRoom.team[0].outfit==2 && styleRoom.team[0].dye==7 && styleRoom.team[0].inventory==0);
-        Console.WriteLine("PASS wardrobe purchases, snapshots, outfit persistence, photo, aura, mystery and free boosted stake");
+        Console.WriteLine("PASS walk from home to store, fitting without checkout, wardrobe purchases, persistence and equipment");
         var batch=new Orbit(212);batch.Add();batch.Add();batch.Start(0);Enter(batch);
         for(int i=0;i<2;i++){batch.team[i].x=Orbit.X[42];batch.team[i].z=Orbit.Z[42]-2;}
         batch.bank=10000;
@@ -385,7 +398,7 @@ class Check
         Console.WriteLine("PASS overlapping Plinko bets, mixed risks, cap, snapshots, disconnect and closing payouts");
         var rush=new Orbit(39);
         for(int i=0;i<6;i++)rush.Add();
-        rush.Start(0);rush.team[0].x=-3;rush.team[0].z=-2;rush.Action(0,101,0);
+        rush.Start(0);rush.team[0].x=Orbit.ShopX;rush.team[0].z=Orbit.ShopZ;rush.Action(0,101,0);
         Enter(rush);rush.shift=200;rush.bank=5000;rush.Tick(61);
         for(int player=0;player<3;player++)
         {

@@ -124,7 +124,19 @@ namespace Luna
         public const float DriveTime=4.5f,LiftTime=2.2f;
         public bool Transit => route==Stop.Outbound || route==Stop.Lift || route==Stop.Descent || route==Stop.Return;
         public bool AtCar(Guest g) => Math.Abs(g.x)<4.4f && (route==Stop.Home?g.z>3 && g.z<9.3f:route==Stop.Pickup && g.z< -4 && g.z> -10.3f);
-        public bool AtShop(Guest g) => route==Stop.Home && g.x> -5.6f && g.x< -1.55f && Math.Abs(g.z+2)<1.95f;
+        public const float ShopX=-10.55f,ShopZ=-1.1f,ShopFront=1.6f,ShopBack=-4.85f,ShopHalfWidth=3.05f;
+        public bool AtShop(Guest g)=>phase==1 && route==Stop.Home && g!=null && !g.seated &&
+            Math.Abs(g.x-ShopX)<2.24f && g.z>ShopBack+1.3f && g.z<ShopFront-.4f;
+
+        static bool ShopBlocked(float x,float z)
+        {
+            float dx=Math.Abs(x-ShopX);
+            if(dx>ShopHalfWidth+.25f || z<ShopBack-.24f || z>ShopFront+.22f)return false;
+            if(dx>ShopHalfWidth-.27f || z<ShopBack+.28f)return true;
+            if(z>ShopFront-.31f && dx>1.04f)return true;
+            if(z<ShopBack+1.48f)return true;
+            return dx>2.45f && z<.32f;
+        }
         public bool AtLift(Guest g) => route==Stop.Casino?AtElevator(g):route==Stop.Entrance && Math.Abs(g.x)<2.7f && g.z>4 && g.z<6.1f;
         public int Boarded
         {
@@ -200,7 +212,7 @@ namespace Luna
                 return (Math.Abs(z-1)<.56f && a>1.52f && a<6.55f) ||
                     (Math.Abs(a-6)<.59f && z> -8.56f && z<1.5f) ||
                     (a<6.55f && Math.Abs(z+8)<.55f) ||
-                    (x< -3.34f && x> -5.8f && Math.Abs(z+2)<1.72f) ||
+                    ShopBlocked(x,z) ||
                     (x>BedX-1.32f && x<5.8f && z<BedZ+2.62f && z> -7.8f);
             return (a>5.45f && a<6.56f && z> -3.45f && z<7.55f) ||
                 (Math.Abs(a-5.48f)<.8f && z> -2.8f && z<6) ||

@@ -107,10 +107,15 @@ namespace Luna
             Me.x=-5;Me.z=5;yaw=-120;pitch=0;
             yield return SaveFrame("Porch");
             pitch=5;
-            Me.x=-3;Me.z=-2;yaw=-90;
+            Me.x=-6.9f;Me.z=4.95f;yaw=-132;pitch=2;
+            yield return SaveFrame("Outfitter");
+            Me.x=Orbit.ShopX;Me.z=Orbit.ShopZ;yaw=180;pitch=0;
+            Interact();
             yield return SaveFrame("Shop");
             wardrobeOpen=true;
+            fittingPiece=1;
             yield return SaveFrame("Wardrobe");
+            fittingPiece=-1;
             wardrobeOpen=false;
             game.tickets=5;
             Act(100);Act(101);Act(102);
@@ -187,7 +192,8 @@ namespace Luna
             yield return SaveFrame("Quota",3);
             while(game.Transit)yield return null;
             yield return SaveFrame("Carry");
-            Me.x=-3;Me.z=-2;yaw=-90;
+            Me.x=Orbit.ShopX;Me.z=Orbit.ShopZ;yaw=180;pitch=0;
+            Interact();
             yield return SaveFrame("ShopTomorrow");
             game.round=3;yield return SaveFrame("ShopThird");game.round=2;
             Me.x=0;yaw=0;

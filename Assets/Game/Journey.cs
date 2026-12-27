@@ -116,6 +116,73 @@ namespace Luna
             }
         }
 
+        void BuildOutfitter()
+        {
+            const float front=Orbit.ShopFront,back=Orbit.ShopBack,w=Orbit.ShopHalfWidth;
+            const int enamel=0x2b5e5b, brick=0x684854, copper=0xd39764, warm=0xffca86;
+            var h=new Hall();
+            h.Box(P(0,-.074f,(front+back)*.5f),2*w,.12f,front-back,Ink);
+            for(int row=0;row<10;row++)
+                for(int col=0;col<10;col++)
+                    h.Box(P((col-4.5f)*.58f,-.015f,back+.32f+row*.621f),.572f,.024f,.613f,
+                        (row+col)%2==0?0x583e43:0x3d333e);
+            h.Box(P(0,1.6f,back),2*w,3.2f,.21f,brick);
+            h.Box(P(0,3.33f,(front+back)*.5f),2*w+.4f,.31f,front-back+.4f,enamel);
+            h.Box(P(0,3.505f,(front+back)*.5f),2*w+.46f,.035f,front-back+.47f,copper);
+            for(int side=-1;side<=1;side+=2)
+            {
+                h.Box(P(w*side,1.58f,(front+back)*.5f),.22f,3.16f,front-back,brick);
+                h.Box(P(2.21f*side,1.50f,front),1.68f,3,.25f,enamel);
+                h.Box(P(2.23f*side,1.64f,front+.146f),1.35f,1.78f,.037f,copper);
+                h.Box(P(2.23f*side,1.64f,front+.172f),1.22f,1.65f,.028f,0x42374a);
+                h.Box(P(2.23f*side,1.39f,front+.193f),1.23f,.055f,.016f,enamel);
+                h.Box(P(2.22f*side,1.64f,front+.193f),.055f,1.65f,.016f,enamel);
+                h.Box(P(2.22f*side,.70f,front+.23f),1.50f,.084f,.31f,copper);
+                h.Box(P(1.24f*side,1.47f,front-.035f),.14f,2.96f,.39f,copper);
+                h.Box(P(2.73f*side,1.25f,-1.69f),.43f,.12f,3.02f,copper);
+                h.Box(P(2.73f*side,1.65f,-1.69f),.41f,.09f,2.85f,Gold);
+                for(int n=0;n<6;n++)
+                {
+                    float z=-2.9f+n*.52f;
+                    int tint=StyleColors[n%StyleColors.Length];
+                    if(side<0)
+                    {
+                        h.Box(P(side*2.67f,1.41f,z),.25f,.409f,.24f,tint);
+                        h.Box(P(side*2.67f,1.57f,z),.32f,.10f,.40f,Shade(tint,.75f));
+                    }
+                    else
+                    {
+                        h.Ring(P(side*2.67f,1.30f,z),.135f,0,.065f,copper,12);
+                        h.Box(P(side*2.67f,1.47f,z),.15f,.254f,.19f,tint);
+                    }
+                }
+                h.Box(P(side*2.47f,2.87f,front+.30f),.157f,.21f,.176f,warm);
+                h.Box(P(side*2.47f,3.03f,front+.26f),.22f,.09f,.22f,Ink);
+            }
+            h.Box(P(0,2.94f,front+.09f),6.19f,.59f,.34f,Ink);
+            h.Box(P(0,2.64f,front+.24f),6.17f,.04f,.028f,Mint);
+            for(int col=0;col<14;col++)
+                h.Box(P(-2.82f+col*.434f,2.48f,front+.60f),.425f,.105f,.73f,
+                    col%2==0?0x4a775e:0xbd805d);
+            h.Box(P(0,.48f,-3.89f),4.1f,.96f,.74f,enamel);
+            h.Box(P(0,1.015f,-3.89f),4.27f,.115f,.84f,copper);
+            h.Box(P(1.1f,1.178f,-3.81f),.53f,.20f,.35f,Ink);
+            h.Box(P(1.1f,1.282f,-3.77f),.36f,.024f,.221f,Mint);
+            h.Box(P(-1.22f,1.77f,back+.14f),1.90f,1.31f,.087f,0x533450);
+            h.Box(P(1.22f,1.77f,back+.14f),1.90f,1.31f,.087f,0x2c4055);
+            for(int i=0;i<2;i++)
+            {
+                float z=1.82f+i*.86f;
+                h.Box(P(0,-.075f,z),2.12f,.12f,.77f,0x8d675c);
+            }
+            h.Box(P(0,.008f,.68f),1.61f,.023f,1.26f,0x506c5b);
+            var shop=MeshObject("Outfitter beside the house",h);
+            shop.position=Cottage+new Vector3(Orbit.ShopX,0,0);
+            Inscription(shop,"ШТОФ  И  ФИШКА",new Vector3(0,2.95f,front+.271f),.27f,Gold).transform.localRotation=Quaternion.Euler(0,180,0);
+            Inscription(shop,"ОДЕЖДА",new Vector3(-1.22f,1.92f,back+.20f),.188f,0xffbdce).transform.localRotation=Quaternion.Euler(0,180,0);
+            Inscription(shop,"СНАРЯЖЕНИЕ",new Vector3(1.22f,1.92f,back+.20f),.163f,Mint).transform.localRotation=Quaternion.Euler(0,180,0);
+        }
+
         void BuildJourney()
         {
             const int wood=0x764531,plank=0xb27647,plaster=0x674952,stone=0x322839;
@@ -158,16 +225,12 @@ namespace Luna
             h.Box(P(0,3.94f,1),12,.61f,.53f,wood);
             for(int j=0;j<4;j++)h.Box(P(0,4.25f,-j*2),12,.32f,.29f,wood);
             BuildBed(h);
-            h.Box(P(-4.6f,.47f,-2),1.45f,.94f,2.86f,wood);
-            h.Box(P(-4.6f,1,-2),1.6f,.14f,3,plank);
-            h.Box(P(-4.55f,1.31f,-2),1,.5f,1.5f,0x243742);
-            for(int i=-1;i<=1;i+=2)h.Box(P(-4.54f,1.31f,-2+i*.49f),1.03f,.55f,.09f,Gold);
-            h.Box(P(-4.56f,2,-2),.1f,.72f,2.97f,Ink);
             Neighbourhood(h,false);
             var home=MeshObject("Old boarding house",h);
             home.position=Cottage;
-            Inscription(home,"ЛАВКА",new Vector3(-4.47f,2,-2),.287f,Gold).transform.localRotation=Quaternion.Euler(0,-90,0);
+            BuildOutfitter();
             Inscription(home,"ВЫХОД",new Vector3(0,3.86f,.71f),.31f,0xffcd80);
+            Inscription(home,"←   МАГАЗИН",new Vector3(-3,1.52f,1.23f),.21f,Mint).transform.localRotation=Quaternion.Euler(0,180,0);
             Inscription(home,"ЛИМУЗИН",new Vector3(0,2.24f,6.1f),.33f,Gold);
             h=new Hall();
             h.Box(P(0,-.11f,0),18,.2f,18,stone);

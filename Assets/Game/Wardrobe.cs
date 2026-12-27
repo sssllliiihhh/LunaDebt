@@ -16,7 +16,14 @@ namespace Luna
         static readonly int[] StyleColors={0x72c6c1,0xd48d6c,0xd7b362};
         readonly Transform[,] outfits=new Transform[6,28];
         int wardrobeCategory,bagPage;
-        bool wardrobeOpen;
+        bool wardrobeOpen,shopOpen;
+        int fittingPiece=-1;
+
+        void CloseShop()
+        {
+            shopOpen=false;
+            fittingPiece=-1;
+        }
 
         void SyncWardrobe()
         {
@@ -123,7 +130,8 @@ namespace Luna
         int fittingSeat=-1,fittingLook=-1;
         void DrawFittingPreview(float mid)
         {
-            int current=Me.outfit|(Me.dye<<14);
+            int preview=Orbit.TryOn(Me.outfit,fittingPiece);
+            int current=preview|(Me.dye<<14);
             if(Event.current.type==EventType.Repaint)
             {
                 if(fittingSeat!=seat)
@@ -153,7 +161,7 @@ namespace Luna
                 if(fittingLook!=current)
                 {
                     for(int n=0;n<fittingPieces.Length;n++)
-                        fittingPieces[n].gameObject.SetActive(n<21?((Me.outfit>>(2*(n/3)))&3)==n%3+1:Me.dye==n-20);
+                        fittingPieces[n].gameObject.SetActive(n<21?((preview>>(2*(n/3)))&3)==n%3+1:Me.dye==n-20);
                     fittingModel.gameObject.SetActive(true);
                     fittingCamera.Render();
                     fittingModel.gameObject.SetActive(false);
@@ -165,31 +173,43 @@ namespace Luna
 
         void DrawWardrobe(float mid)
         {
-            DrawFittingPreview(mid);
-            Rounded(mid-318,135,636,319,16,navy);
-            Text(mid-295,142,312,36,"ГАРДЕРОБ",21,cream,true);
+            Rounded(mid-414,135,828,354,16,navy);
+            DrawFittingPreview(mid+59);
+            Text(mid-280,142,312,36,"ГАРДЕРОБ",21,cream,true);
             Text(mid+104,142,186,36,"БИЛЕТЫ  "+game.tickets,17,gold);
-            if(Btn(mid-286,187,42,"‹",tile,43))wardrobeCategory=(wardrobeCategory+6)%7;
-            if(Btn(mid+244,187,42,"›",tile,43))wardrobeCategory=(wardrobeCategory+1)%7;
+            if(Btn(mid-246,187,42,"‹",tile,43)){wardrobeCategory=(wardrobeCategory+6)%7;fittingPiece=-1;}
+            if(Btn(mid+327,187,42,"›",tile,43)){wardrobeCategory=(wardrobeCategory+1)%7;fittingPiece=-1;}
             Text(mid-228,187,456,43,ClothingKinds[wardrobeCategory],20,teal);
             for(int style=0;style<3;style++)
             {
                 int piece=wardrobeCategory*3+style;
-                float x=mid-286+193*style;
+                float x=mid-248+206*style;
                 bool owned=(Me.clothesOwned&(1<<piece))!=0;
                 bool on=((Me.outfit>>(2*wardrobeCategory))&3)==style+1;
-                Rounded(x,237,182,135,13,tile);
+                if(fittingPiece==piece)Rounded(x-2,234,186,166,13,teal);
+                Rounded(x,237,182,160,13,tile);
                 GUI.DrawTexture(new Rect(x+72,241,38,38),Badge(Orbit.Goods.Length+piece));
                 Text(x,275,182,33,ClothingNames[wardrobeCategory][style],16,StyleColors[style]);
                 string action=on?"СНЯТЬ":owned?"НАДЕТЬ":"КУПИТЬ  "+Orbit.ClothingPrice(piece)+" Б.";
-                if(Btn(x+9,313,164,action,on?gold:teal,45))Act(140+piece);
+                if(Btn(x+9,309,164,fittingPiece==piece?"СБРОСИТЬ ПРИМЕРКУ":"ПРИМЕРИТЬ",tile,33))
+                    fittingPiece=fittingPiece==piece?-1:piece;
+                if(owned || game.tickets>=Orbit.ClothingPrice(piece))
+                {
+                    if(Btn(x+9,349,164,action,on?gold:teal,37))
+                    {
+                        Act(140+piece);
+                        fittingPiece=-1;
+                    }
+                }
+                else Text(x+9,349,164,37,action,15,muted);
             }
-            Text(mid-280,394,142,35,"ЦВЕТ КОРПУСА",13,cream);
+            Text(mid-397,359,123,29,fittingPiece<0?"ВАШ НАРЯД":"ПРИМЕРКА",13,fittingPiece<0?cream:teal);
+            Text(mid-260,407,132,35,"ЦВЕТ КОРПУСА",13,cream);
             for(int i=0;i<Dye.Length;i++)
             {
                 float x=mid-124+i*46;
-                Rounded(x-2,396,38,38,9,Me.dye==i?Gold:navy);
-                if(Btn(x,398,34,"",i==0?colors[seat]:Dye[i],34))Act(170+i);
+                Rounded(x-2,410,38,38,9,Me.dye==i?Gold:navy);
+                if(Btn(x,412,34,"",i==0?colors[seat]:Dye[i],34))Act(170+i);
             }
         }
     }

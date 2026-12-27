@@ -234,6 +234,14 @@ namespace Luna
             }
             if (game.bonus > 0 && game.collector >= 0)
                 Text(mid - 220, 80, 440, 32, calls[game.collector] + "   •   ЖЕТОН   +"+game.TokenValue, 16, gold);
+            if(shopOpen && game.AtShop(Me))
+            {
+                if(Btn(mid-186,86,165,"СНАРЯЖЕНИЕ",wardrobeOpen?tile:teal,41)){wardrobeOpen=false;fittingPiece=-1;}
+                if(Btn(mid-11,86,165,"ОДЕЖДА",wardrobeOpen?teal:tile,41))wardrobeOpen=true;
+                if(Btn(mid+164,86,157,"ВЫЙТИ",tile,41)){CloseShop();return;}
+                if(wardrobeOpen)DrawWardrobe(mid);else DrawGoods(mid);
+                return;
+            }
             if (watch < 0 && !atTable)
             {
                 if(Btn(width-154,286,137,fast?"БЕГ   •   ВКЛ":"СПРИНТ",fast?teal:tile,50))sprintButton=!sprintButton;
@@ -263,8 +271,8 @@ namespace Luna
                 if(game.AtLift(Me))DrawElevator(mid);
                 else if(!Inside)
                 {
-                    string hint=game.route==Stop.Home?"Лавка слева   •   Лимузин во дворе":game.route==Stop.Entrance?"Пройдите к лифту":"Сядьте в лимузин у выхода";
-                    if(game.AtShop(Me))hint="Активация вручную в зале";
+                    string hint=game.route==Stop.Home?"Магазин слева от дома   •   Лимузин во дворе":game.route==Stop.Entrance?"Пройдите к лифту":"Сядьте в лимузин у выхода";
+                    if(game.AtShop(Me))hint="Покупки за командные билеты";
                     if(game.boarding>0)hint="Отправление через "+Mathf.CeilToInt(game.boarding)+" с   •   "+game.Boarded+" / "+game.Count;
                     else if(Me.seated)hint="В машине   •   Ждём команду";
                     int resident=game.NearResident(Me);
@@ -280,12 +288,8 @@ namespace Luna
                     }
                     Rounded(mid-227,473,454,40,10,navy);
                     Text(mid-225,473,450,40,hint,16,gold);
-                    if(game.AtShop(Me))
-                    {
-                        if(Btn(mid-171,86,165,"ПРЕДМЕТЫ",wardrobeOpen?tile:teal,41))wardrobeOpen=false;
-                        if(Btn(mid+6,86,165,"ГАРДЕРОБ",wardrobeOpen?teal:tile,41))wardrobeOpen=true;
-                        if(wardrobeOpen)DrawWardrobe(mid);else DrawGoods(mid);
-                    }
+                    if(game.AtShop(Me) && Btn(mid-163,405,326,(Application.isMobilePlatform?"":"E   /   ")+"ОТКРЫТЬ МАГАЗИН",teal,53))
+                        Interact();
                     if(Me.seated && Btn(mid-165,409,330,"ВЫЙТИ ИЗ МАШИНЫ",tile,48))Act(85);
                     if(game.AtCar(Me) && !Me.seated && Btn(mid-182,403,364,game.route==Stop.Home?"СЕСТЬ   /   В КАЗИНО":"СЕСТЬ   /   ЗАВЕРШИТЬ ДЕНЬ",teal,55))Act(80);
                 }
@@ -470,7 +474,7 @@ namespace Luna
         void DrawGoods(float mid)
         {
             Rounded(mid-293,135,586,319,16,navy);
-            Text(mid-270,141,370,35,"ЛАВКА   /   ДЕНЬ "+game.round,19,cream,true);
+            Text(mid-270,141,370,35, "СНАРЯЖЕНИЕ   /   ДЕНЬ "+game.round,19,cream,true);
             Text(mid+108,144,160,28,"БИЛЕТЫ   "+game.tickets,17,gold);
             for(int i=0;i<3;i++)
             {
