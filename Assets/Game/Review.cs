@@ -19,7 +19,23 @@ namespace Luna
             StartCoroutine(Review());
         }
 
-        IEnumerator SaveFrame(string file, float delay = .7f)
+        Vector3[] ReadMirrorSamples(Texture2D frame)
+        {
+            var samples=new Vector3[144];
+            int index=0;
+            for(int y=0;y<12;y++)
+                for(int x=0;x<12;x++)
+                {
+                    var point=cam.WorldToScreenPoint(fittingModel.position+new Vector3((x-5.5f)*.069f,1.79f+y*.026f,0));
+                    if(point.z<=0 || point.x<0 || point.y<0 || point.x>=frame.width || point.y>=frame.height)
+                        throw new System.Exception("Test avatar outside the mirror frame");
+                    var pixel=frame.GetPixel((int)point.x,(int)point.y);
+                    samples[index++]=new Vector3(pixel.r,pixel.g,pixel.b);
+                }
+            return samples;
+        }
+
+        IEnumerator SaveFrame(string file, float delay = .7f, System.Action<Texture2D> inspect = null)
         {
             yield return new WaitForSecondsRealtime(delay);
             yield return new WaitForEndOfFrame();
@@ -34,7 +50,8 @@ namespace Luna
             string path = Path.Combine(Directory.GetCurrentDirectory(), "Builds", "Captures");
             Directory.CreateDirectory(path);
             File.WriteAllBytes(Path.Combine(path, file + ".png"), texture.EncodeToPNG());
-            Destroy(texture);
+            try { inspect?.Invoke(texture); }
+            finally { Destroy(texture); }
         }
 
         IEnumerator Review()
@@ -116,7 +133,14 @@ namespace Luna
             Me.x=Orbit.ShopX;Me.z=-2.35f;yaw=180;pitch=5;
             TryClothing(1);
             TryClothing(5);
-            yield return SaveFrame("FittingMirror");
+            Vector3[] firstHat=null,crown=null;
+            yield return SaveFrame("FittingMirror",inspect:frame=>firstHat=ReadMirrorSamples(frame));
+            TryClothing(2);
+            yield return SaveFrame("FittingMirror-Crown",inspect:frame=>crown=ReadMirrorSamples(frame));
+            int changed=0;
+            for(int i=0;i<crown.Length;i++)
+                if((crown[i]-firstHat[i]).sqrMagnitude>.014f)changed++;
+            if(changed<6)throw new System.Exception("The mirror image did not change after trying on another hat");
             ClearFitting();
             game.tickets=5;
             Act(100);Act(101);Act(102);

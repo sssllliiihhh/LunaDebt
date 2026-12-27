@@ -9,12 +9,9 @@ namespace Luna
         const float MirrorWidth=1.62f,MirrorHeight=2.43f;
         readonly Vector3[] clothingSpots=new Vector3[Orbit.WardrobePieces];
         Transform fittingModel,mirrorGlass;
-        Camera fittingCamera;
-        RenderTexture fittingImage;
         Material mirrorMaterial;
         Transform[] fittingPieces;
         int fittingSeat=-1;
-        float mirrorFrame;
 
         void ClearFitting()
         {
@@ -34,19 +31,16 @@ namespace Luna
                 frame.Box(P(side*(MirrorWidth*.5f+.15f),.11f,.036f),.049f,1.64f,.039f,Mint);
             }
             MeshObject("Mirror frame",frame,shop).localPosition=p;
-            var pane=new GameObject("Fitting room mirror");
-            mirrorGlass=pane.transform;
-            mirrorGlass.SetParent(shop,false);
+            var backing=new Hall();
+            backing.Box(P(0,0,-.115f),MirrorWidth,MirrorHeight,.005f,0x74788d);
+            backing.Box(P(-.51f,.02f,-.112f),.024f,MirrorHeight-.05f,.003f,0x8d93a3);
+            backing.Box(P(.53f,.02f,-.112f),.021f,MirrorHeight-.05f,.003f,0x8d93a3);
+            mirrorGlass=MeshObject("Mirror backing",backing,shop);
             mirrorGlass.localPosition=p;
-            var mesh=new Mesh{name="Mirror surface"};
-            float x=MirrorWidth*.5f,y=MirrorHeight*.5f;
-            mesh.vertices=new[]{new Vector3(-x,-y,0),new Vector3(x,-y,0),new Vector3(x,y,0),new Vector3(-x,y,0)};
-            mesh.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};
-            mesh.triangles=new[]{0,1,2,0,2,3};
-            pane.AddComponent<MeshFilter>().sharedMesh=mesh;
             mirrorMaterial=new Material(Resources.Load<Shader>("FittingMirror"));
-            mirrorMaterial.mainTexture=Texture2D.blackTexture;
-            pane.AddComponent<MeshRenderer>().sharedMaterial=mirrorMaterial;
+            Vector3 center=mirrorGlass.position;
+            mirrorMaterial.SetVector("_MirrorCenter",new Vector4(center.x,center.y,center.z,0));
+            mirrorMaterial.SetVector("_MirrorSize",new Vector4(MirrorWidth*.5f,MirrorHeight*.5f,0,0));
             Inscription(shop,"ПРИМЕРОЧНАЯ",p+new Vector3(0,1.48f,.034f),.162f,Gold).transform.localRotation=Quaternion.Euler(0,180,0);
 
             float[] heights={1.86f,1.86f,1.43f,1.24f,1.0f,.83f,1.51f};
@@ -156,58 +150,46 @@ namespace Luna
 
         void LateUpdate()
         {
-            if(menu || Me==null || mirrorGlass==null || !game.AtShop(Me) || watch>=0)
+            bool inShop=!menu && Me!=null && game.AtShop(Me);
+            if(!inShop && fittingWasInShop)ClearFitting();
+            fittingWasInShop=inShop;
+            if(menu || Me==null || game.route!=Orbit.Stop.Home || mirrorGlass==null || watch>=0)
             {
-                if(fittingWasInShop)ClearFitting();
-                fittingWasInShop=false;
+                if(fittingModel!=null && fittingModel.gameObject.activeSelf)fittingModel.gameObject.SetActive(false);
                 return;
             }
-            fittingWasInShop=true;
-            Vector3 pane=mirrorGlass.position,eyePos=cam.transform.position;
-            float distance=eyePos.z-pane.z;
-            if(distance<.30f || distance>5.9f || Vector3.Dot(cam.transform.forward,(pane-eyePos).normalized)<.35f ||
-                Time.unscaledTime<mirrorFrame)return;
-            mirrorFrame=Time.unscaledTime+1f/30;
-            if(fittingCamera==null)
+
+            Vector3 pane=mirrorGlass.position;
+            Vector3 position=Cottage+new Vector3(Me.x,Me.height,Me.z);
+            float distance=position.z-pane.z;
+            if(distance<.15f || distance>6 || Mathf.Abs(position.x-pane.x)>3.1f)
             {
-                fittingImage=new RenderTexture(320,480,16);
-                fittingCamera=new GameObject("Mirror camera").AddComponent<Camera>();
-                fittingCamera.enabled=false;
-                fittingCamera.clearFlags=CameraClearFlags.SolidColor;
-                fittingCamera.backgroundColor=Tone(0x282035);
-                fittingCamera.targetTexture=fittingImage;
-                fittingCamera.cullingMask=cam.cullingMask;
-                mirrorMaterial.mainTexture=fittingImage;
+                if(fittingModel!=null && fittingModel.gameObject.activeSelf)fittingModel.gameObject.SetActive(false);
+                return;
             }
             if(fittingSeat!=seat)
             {
                 if(fittingModel!=null)Destroy(fittingModel.gameObject);
                 fittingModel=Instantiate(actors[seat]);
+                fittingModel.name="Mirror reflection";
                 fittingPieces=new Transform[OutfitMeshes];
-                for(int i=0;i<fittingPieces.Length;i++)fittingPieces[i]=fittingModel.GetChild(outfits[seat,i].GetSiblingIndex());
+                for(int i=0;i<fittingPieces.Length;i++)
+                    fittingPieces[i]=fittingModel.GetChild(outfits[seat,i].GetSiblingIndex());
+                foreach(var mesh in fittingModel.GetComponentsInChildren<MeshRenderer>(true))
+                    mesh.sharedMaterial=mirrorMaterial;
                 fittingSeat=seat;
             }
 
             int preview=(Me.outfit&~trialMask)|(trialOutfit&trialMask);
-            for(int i=0;i<fittingPieces.Length;i++)fittingPieces[i].gameObject.SetActive(Orbit.OutfitVisible(preview,Me.dye,i));
-            fittingModel.SetPositionAndRotation(Cottage+new Vector3(Me.x,Me.height,Me.z),Quaternion.Euler(0,yaw,0));
-            fittingModel.gameObject.SetActive(true);
-            var reflected=new Vector3(eyePos.x,eyePos.y,pane.z-distance);
-            fittingCamera.transform.SetPositionAndRotation(reflected,Quaternion.identity);
-            float near=distance+.024f,ratio=near/distance;
-            float left=(pane.x-MirrorWidth*.5f-reflected.x)*ratio,right=(pane.x+MirrorWidth*.5f-reflected.x)*ratio;
-            float bottom=(pane.y-MirrorHeight*.5f-reflected.y)*ratio,top=(pane.y+MirrorHeight*.5f-reflected.y)*ratio;
-            fittingCamera.projectionMatrix=Matrix4x4.Frustum(left,right,bottom,top,near,near+12);
-            bool showHands=hands.gameObject.activeSelf;
-            hands.gameObject.SetActive(false);
-            mirrorGlass.gameObject.SetActive(false);
-            try { fittingCamera.Render(); }
-            finally
+            for(int i=0;i<fittingPieces.Length;i++)
             {
-                mirrorGlass.gameObject.SetActive(true);
-                hands.gameObject.SetActive(showHands);
-                fittingModel.gameObject.SetActive(false);
+                bool visible=Orbit.OutfitVisible(preview,Me.dye,i);
+                if(fittingPieces[i].gameObject.activeSelf!=visible)fittingPieces[i].gameObject.SetActive(visible);
             }
+            position.z=pane.z-distance;
+            fittingModel.SetPositionAndRotation(position,Quaternion.Euler(0,-yaw,0));
+            fittingModel.localScale=new Vector3(1,1,-1);
+            if(!fittingModel.gameObject.activeSelf)fittingModel.gameObject.SetActive(true);
         }
     }
 }

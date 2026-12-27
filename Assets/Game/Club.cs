@@ -319,9 +319,7 @@ namespace Luna
 
         void OnDestroy()
         {
-            if(fittingCamera!=null)Destroy(fittingCamera.gameObject);
             if(fittingModel!=null)Destroy(fittingModel.gameObject);
-            if(fittingImage!=null)Destroy(fittingImage);
             if(mirrorMaterial!=null)Destroy(mirrorMaterial);
             Font.textureRebuilt -= RefreshAtlas;
             if (lettering != null) Destroy(lettering);
