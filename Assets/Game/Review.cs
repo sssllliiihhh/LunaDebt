@@ -200,6 +200,22 @@ namespace Luna
             Act(75);game.Tick(3);
             yield return SaveFrame("Crown");
             game.bank=100000;
+            game.round=16;
+            for(int table=48;table<Orbit.X.Length;table+=3)
+            {
+                game.level=1;while(!game.Available(table))game.level++;
+                atTable=false;yield return null;
+                Me.x=Orbit.X[table];Me.z=Orbit.Z[table]-2.1f;atTable=true;
+                stake=game.MinBet(table);
+                yield return SaveFrame("New-"+Orbit.Kind(table));
+                Act(0);
+                var board=game.tables[table];
+                if(board.owner!=seat)throw new System.Exception("Board start "+table);
+                if(board.gross<0){Act(0);Act(1);Act(Orbit.Collect);}
+                if(board.gross<0)game.Tick(25);
+                while(board.Busy)yield return null;
+                yield return SaveFrame("New-Result-"+Orbit.Kind(table),.2f);
+            }
             for(int table=20;table<25;table++)
             {
                 game.level=table-18;atTable=false;yield return null;
@@ -248,7 +264,17 @@ namespace Luna
                 PressPad(id,pads[id][0]);
                 if(!game.tables[id].Busy)throw new System.Exception("Failed to start "+gameName);
                 if(id==45)game.tables[id].crashAt=6;
-                yield return SaveFrame(gameName,id==42?1.62f:3.6f);
+                if(id==42)
+                {
+                    for(int n=1;n<10;n++)
+                    {
+                        yield return new WaitForSeconds(.23f);
+                        PressPad(id,pads[id][n%2]);
+                    }
+                    if(game.tables[id].Airborne!=10)throw new System.Exception("Plinko burst failed");
+                    yield return SaveFrame(gameName,.38f);
+                }
+                else yield return SaveFrame(gameName,3.6f);
                 if(id==45)PressPad(id,pads[id][1]);
                 while(game.tables[id].Busy)yield return null;
                 yield return SaveFrame(gameName+"Result",.1f);

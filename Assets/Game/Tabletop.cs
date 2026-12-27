@@ -103,9 +103,11 @@ namespace Luna
                 }
                 if(kind==3)
                 {
+                    Add(4,"УЛИЧНЫЕ КОСТИ",0,.056f,-.382f,1.48f,.22f,Green,.099f);
                     string[] names={"< 7","7","> 7","ДУБЛЬ"};
                     for(int i=0;i<4;i++)Add(i==1?2:i==2?1:i,names[i],(i-1.5f)*.434f,.056f,-.736f,.43f,.28f,i==1?Green:0x822744,i==3?.102f:.15f);
                 }
+                if(Orbit.IsBoard(kind))continue;
                 if(kind>=Orbit.Plinko)
                 {
                     bool drop=kind==Orbit.Plinko;
@@ -114,7 +116,7 @@ namespace Luna
                 }
                 else if(kind>=7)
                 {
-                    string[][] labels={new[]{"НИЖЕ 8","ВЫШЕ 8"},new[]{"ОРЁЛ","РЕШКА"},new[]{"№ 1","№ 2","№ 3"},new[]{"4 – 10","11 – 17"},new[]{"ЛЕВАЯ","ПРАВАЯ"}};
+                    string[][] labels={new[]{"НИЖЕ","ВЫШЕ"},new[]{"ОРЁЛ","РЕШКА"},new[]{"№ 1","№ 2","№ 3"},new[]{"4 – 10","11 – 17"},new[]{"ЛЕВАЯ","ПРАВАЯ"}};
                     var names=labels[kind-7];
                     for(int k=0;k<names.Length;k++)
                         Add(k,names[k],(k-(names.Length-1)*.5f)*.72f,.052f,-.77f,.70f,.34f,k==0?0xa72246:k==1?0x3157ac:Green,.117f);
@@ -199,6 +201,7 @@ namespace Luna
             if(Me.stake>0)
             {
                 if(id!=Me.table){Hint("Вернитесь к раздаче");return;}
+                if(kind==3){if(f==4)Act(4);return;}
                 if(kind==Orbit.Crash){if(f==1)Act(1);return;}
                 if(f==0){Hint("Ещё карту или хватит?");return;}
                 if(f==3 && game.tables[id].free){Hint("Фрибет нельзя удвоить");return;}
@@ -217,7 +220,11 @@ namespace Luna
                 fresh=true;
                 return;
             }
-            if(game.tables[id].Busy)return;
+            if(kind==Orbit.Plinko)
+            {
+                if(!game.tables[id].CanDrop(seat))return;
+            }
+            else if(game.tables[id].Busy)return;
             if(kind==0)
             {
                 if(draftId!=id || f==ClearKey)ClearDraft(id);
@@ -245,7 +252,7 @@ namespace Luna
             if(kind==1 && f!=0){Hint("Сначала нажмите «Раздать»");return;}
             if(kind==3 && f==3 && game.level<2){Hint("Дубль откроется на втором этаже");return;}
             if(stake<game.MinBet(id) || stake>Mathf.Min(game.MaxBet(id),game.Funds(Me))){Hint("Проверьте ставку");return;}
-            Act(kind==6?runner:f);
+            Act(kind==6?runner:kind==7?2*(highLowThreshold-2)+f:f);
         }
     }
 }

@@ -7,14 +7,17 @@ namespace Luna
 {
     public partial class Club
     {
-        static readonly string[] rules={"Туз старший   •   Восьмёрка — возврат","Выберите сторону монеты   ×2","Найдите шар   ×3","Три одинаковых — проигрыш","Старшая карта   •   Ничья — возврат","Верхний ряд — обычный   •   Нижний — риск","Заберите до взрыва   •   Автовывод ×10"};
+        static readonly string[] rules={"Выберите порог   •   Равенство — возврат","Выберите сторону монеты   ×2","Найдите шар   ×3","Три одинаковых — проигрыш","Старшая карта   •   Ничья — возврат","Верхний ряд — обычный   •   Нижний — риск","Заберите до взрыва   •   Автовывод ×10"};
         readonly Transform[,] pieces=new Transform[Orbit.X.Length,4];
         sealed class Cabinet
         {
             public Transform token,flame,burst,marker;
             public TextMesh rate;
             public Transform[] trail;
-            public int row=-1,display=-1;
+            public int display=-1;
+            public Transform[] balls,marks;
+            public int[] rows;
+            public float nextClick;
         }
         readonly Cabinet[] cabinets=new Cabinet[Orbit.X.Length];
         void BuildCabinet(int id)
@@ -74,6 +77,8 @@ namespace Luna
                 v.marker=MeshObject("Winning pocket",marker,root);
                 v.token=Instantiate(rigs[0].ball,root);
                 v.token.localScale=Vector3.one*.11f;
+                v.balls=new Transform[Play.DropLimit];v.marks=new Transform[Play.DropLimit];v.rows=new int[Play.DropLimit];
+                v.balls[0]=v.token;v.marks[0]=v.marker;
                 return;
             }
             v.rate=Inscription(root,"",new Vector3(-.65f,2.52f,-.217f),.307f,Mint);
@@ -108,18 +113,50 @@ namespace Luna
             bool idle=p.owner<0;
             if(Orbit.Kind(id)==Orbit.Plinko)
             {
-                float step=idle?-1:Mathf.Clamp(time/.35f-1,-1,8);
-                int row=Mathf.FloorToInt(step);
-                float u=step-row;
-                float x=0;
-                for(int n=0;n<8;n++)x+=((p.a>>n&1)==1?1:-1)*.147f*Mathf.Clamp01(step-n);
-                float y=row<0?2.91f-.138f*u*u:2.772f-.165f*step+.078f*4*u*(1-u);
-                v.token.localPosition=new Vector3(x,y,-.27f);
-                if(row!=v.row && row>=0 && !idle && p.age<p.duration+.1f)
-                    AudioSource.PlayClipAtPoint(click,v.token.position,.36f);
-                v.marker.gameObject.SetActive(row==8);
-                if(row==8)v.marker.localPosition=new Vector3((p.b-4)*.294f,1.305f-p.added*.142f,-.225f);
-                v.row=row;
+                uint used=0;
+                int newest=paid[id],delta=0;
+                if(idle)newest=0;
+                for(var ball=p;ball!=null;ball=ball.older)
+                {
+                    int slot=ball.turn%Play.DropLimit;
+                    used|=1u<<slot;
+                    if(v.balls[slot]==null)
+                    {
+                        v.balls[slot]=Instantiate(v.token,v.token.parent);
+                        v.marks[slot]=Instantiate(v.marker,v.marker.parent);
+                    }
+                    var token=v.balls[slot];var mark=v.marks[slot];
+                    if(!token.gameObject.activeSelf)token.gameObject.SetActive(true);
+                    float elapsed=ball.age+Mathf.Max(0,time-p.age);
+                    float step=idle?-1:Mathf.Clamp(elapsed/.35f-1,-1,8);
+                    int row=Mathf.FloorToInt(step);
+                    float u=step-row;
+                    float x=0;
+                    for(int n=0;n<8;n++)x+=((ball.a>>n&1)==1?1:-1)*.147f*Mathf.Clamp01(step-n);
+                    float y=row<0?2.91f-.138f*u*u:2.772f-.165f*step+.078f*4*u*(1-u);
+                    token.localPosition=new Vector3(x,y,-.27f-slot*.002f);
+                    if(row!=v.rows[slot] && row>=0 && !idle && ball.age<ball.duration+.1f && Time.time>=v.nextClick)
+                    {
+                        AudioSource.PlayClipAtPoint(click,token.position,.36f);
+                        v.nextClick=Time.time+.065f;
+                    }
+                    mark.gameObject.SetActive(row==8);
+                    if(row==8)mark.localPosition=new Vector3((ball.b-4)*.294f,1.305f-ball.added*.142f,-.225f-slot*.001f);
+                    v.rows[slot]=row;
+                    if(!idle && !ball.Moving && ball.turn>paid[id])
+                    {
+                        newest=Mathf.Max(newest,ball.turn);
+                        if(ball.age-ball.duration<.35f)delta+=ball.gross-ball.bet;
+                    }
+                }
+                for(int k=0;k<v.balls.Length;k++)
+                    if((used&(1u<<k))==0 && v.balls[k]!=null && v.balls[k].gameObject.activeSelf)
+                    {
+                        v.balls[k].gameObject.SetActive(false);
+                        v.marks[k].gameObject.SetActive(false);
+                    }
+                if(!idle && delta!=0)Feedback(new Guest(0){table=id,delta=delta},p.owner);
+                paid[id]=newest;
                 return;
             }
             bool live=!idle && p.gross<0,failed=!idle && !live && p.b==0;
@@ -154,6 +191,7 @@ namespace Luna
             {
                 int j=Orbit.Kind(id)-7;
                 if(j<0)continue;
+                if(Orbit.IsBoard(Orbit.Kind(id))){BuildBoardCabinet(id);continue;}
                 if(j>=5){BuildCabinet(id);continue;}
                 var h=new Hall();
                 h.Ring(V.Zero,1.48f,0,.12f,Gold,40);
@@ -199,6 +237,7 @@ namespace Luna
         void PlaySpecial(int id,Play p,float time)
         {
             int j=Orbit.Kind(id)-7;
+            if(Orbit.IsBoard(Orbit.Kind(id))){DrawBoardCabinet(id,p,time);return;}
             if(j>=5){PlayCabinet(id,p,time);return;}
             bool idle=p.owner<0;
             float u=idle?1:Mathf.Clamp01(time/p.duration);

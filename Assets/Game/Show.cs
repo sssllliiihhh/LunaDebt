@@ -224,7 +224,7 @@ namespace Luna
                     coin.localScale = Vector3.one * (1 - Mathf.SmoothStep(0, 1, (u - .78f) / .22f));
                 }
 
-                if (p.owner >= 0 && paid[t] != p.turn && p.gross >= 0 && !p.Moving)
+                if (kind!=Orbit.Plinko && p.owner >= 0 && paid[t] != p.turn && p.gross >= 0 && !p.Moving)
                 {
                     paid[t] = p.turn;
                     if (p.age - p.duration < .35f)

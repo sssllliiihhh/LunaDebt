@@ -62,7 +62,7 @@ namespace Luna
             prizeWheel.localPosition=new Vector3(0,2,-.06f);
             for(int i=0;i<16;i++)
             {
-                var text=Inscription(prizeWheel,"×"+Orbit.Prizes[i],To(Point(i,1.02f))-Vector3.forward*.012f,.171f,0xfff3cd);
+                var text=Inscription(prizeWheel,(Orbit.Prizes[i]==0?"×0.2":"×"+Orbit.Prizes[i]),To(Point(i,1.02f))-Vector3.forward*.012f,.171f,0xfff3cd);
                 text.transform.localRotation=Quaternion.Euler(0,0,i*22.5f);
             }
 
@@ -72,26 +72,27 @@ namespace Luna
             for(int i=0;i<4;i++)
             {
                 float x=(i-1.5f)*.68f;
-                h.Box(P(x,1.05f,0),.65f,.055f,2.86f,Shade(lanes[i],.4f));
+                h.Box(P(x,1.05f,0),.65f,.055f,2.86f,Shade(0x266a84,.6f+i*.087f));
                 for(int n=0;n<6;n++)h.Box(P(x,1.081f,-1+n*.39f),.046f,.006f,.18f,Gold);
                 for(int n=0;n<4;n++)h.Box(P(x+(n-1.5f)*.16f,1.084f,1.09f),.16f,.008f,.16f,n%2==0?Ice:Ink);
-                var car=new Hall();
-                car.Box(V.Zero,.42f,.14f,.53f,lanes[i]);
-                car.Box(P(0,.097f,-.038f),.31f,.119f,.262f,Ink);
-                car.Box(P(0,.164f,-.04f),.32f,.024f,.228f,lanes[i]);
-                car.Box(P(0,.076f,-.235f),.46f,.055f,.065f,Gold);
+                var duck=new Hall();
+                int plumage=lanes[i];
+                duck.Box(P(0,.09f,0),.37f,.21f,.48f,plumage);
+                duck.Box(P(0,.205f,.096f),.232f,.233f,.221f,Shade(plumage,1.22f));
+                duck.Box(P(0,.185f,.237f),.147f,.052f,.107f,Gold);
+                duck.Box(P(0,.145f,-.233f),.187f,.093f,.131f,plumage);
                 foreach(int side in new[]{-1,1})
                 {
-                    car.Box(P(.122f*side,0,-.27f),.087f,.062f,.021f,Rose);
-                    foreach(int end in new[]{-1,1})car.Box(P(.21f*side,-.049f,.156f*end),.078f,.13f,.127f,Ink);
+                    duck.Box(P(side*.109f,.247f,.152f),.025f,.046f,.055f,Ink);
+                    duck.Box(P(side*.189f,.099f,-.007f),.045f,.115f,.265f,Shade(plumage,.72f));
                 }
-                tracks[raceId][i]=MeshObject("Comet "+(i+1),car,tableRoots[raceId]);
+                tracks[raceId][i]=MeshObject("Duck "+(i+1),duck,tableRoots[raceId]);
             }
             h.Box(P(0,1.49f,1.41f),2.88f,.82f,.1f,Ink);
             h.Box(P(0,1.91f,1.4f),2.91f,.038f,.15f,Gold);
             var track=MeshObject("Comet sprint",h,tableRoots[raceId]);
             track.position=Centre(raceId)-Vector3.up*1.09f;
-            Inscription(track,"К О М Е Т А    /    ×4",new Vector3(0,1.53f,1.34f),.237f,Gold);
+            Inscription(track,"У Т И Н Ы Е  Б Е Г А  /  ×4",new Vector3(0,1.53f,1.34f),.237f,Gold);
         }
 
         void SpinPrize(Play p,float time,float old,bool changed)

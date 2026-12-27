@@ -21,12 +21,18 @@ namespace Luna
             for(int f=1;f<=6;f++)
             {
                 var ids=new System.Collections.Generic.List<int>{0,5,25,1,13,14,4};
-                ids.AddRange(f%2==1?new[]{2,6,7,8}:new[]{9,10,11,12});
+                if(f==2)ids.AddRange(new[]{48,49,50,51,52,53});
+                else if(f==4)ids.AddRange(new[]{60,61,62});
+                else if(f==5)ids.AddRange(new[]{63,64,65});
+                else ids.AddRange(f%2==1?new[]{2,6,7,8}:new[]{9,10,11,12});
                 if(f!=2 && f!=4)ids.AddRange(new[]{3,26,27});
                 if(f%2==1 || f==6)ids.AddRange(new[]{18,28,29});
                 if(f%2==0 || f==5)ids.AddRange(new[]{19,30,31});
-                if(f!=4)ids.AddRange(new[]{42,43,44});
-                if(f!=3)ids.AddRange(new[]{45,46,47});
+                if(f==4)ids.AddRange(new[]{57,58,59});
+                else if(f==6)ids.AddRange(new[]{66,67,68});
+                else ids.AddRange(new[]{42,43,44});
+                if(f==3)ids.AddRange(new[]{54,55,56});
+                else ids.AddRange(new[]{45,46,47});
                 if(f>=2)ids.AddRange(new[]{18+f,32+2*(f-2),33+2*(f-2)});
                 ids.Add(15+(f-1)%3);
                 result[f-1]=ids.ToArray();

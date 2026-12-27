@@ -519,6 +519,7 @@ namespace Luna
                     Mark(actors[i].position + Vector3.up * 2.15f, calls[i], colors[i], 96);
         }
 
+        int highLowThreshold=6;
         void ShowTotals(Play p)
         {
             for(int row=0;row<2;row++)
@@ -584,10 +585,14 @@ namespace Luna
                 Text(26, 104, 197, 23, status, 14, cream, true);
             }
 
+            if(!viewing && t!=4 && g.stake==0 && RegisterInput(id))return;
+            if(Orbit.IsBoard(t)){BoardButtons(id,m,viewing);return;}
             if(t>=7)
             {
                 Rounded(m-217,481,434,37,9,navy);
-                Text(m-215,481,430,37,p.owner>=0 && !p.Moving?p.cards:rules[t-7],16,gold);
+                string info=p.owner>=0 && !p.Moving?p.cards:rules[t-7];
+                if(t==Orbit.Plinko && p.Moving)info="В полёте  "+p.Airborne+"   •   "+(p.owner!=seat?"Автомат занят":p.Airborne>=Play.DropLimit?"Лимит шаров":"Нажмите ещё раз для броска");
+                Text(m-215,481,430,37,info,16,gold);
             }
             if(t==2 && Me.inventory==0 && Me.perks==0 && game.shields==0)
             {
@@ -602,15 +607,22 @@ namespace Luna
                 Text(x,271,187,23,"от ставки на линию",13,muted);
                 if(game.level==6)Text(x,300,187,28,"Джекпот  "+game.jackpot,15,gold);
             }
-            if(!viewing && t!=4 && g.stake==0 && RegisterInput(id))return;
+            if(t==3 && p.added==4 && p.owner>=0 && !p.Moving)
+                Text(m-180,476,360,42,p.cards,17,gold);
+            if(t==7 && !viewing && !p.Busy)
+            {
+                if(Btn(m-135,430,43,"−",tile,41))highLowThreshold=Mathf.Max(2,highLowThreshold-1);
+                if(Btn(m+92,430,43,"+",tile,41))highLowThreshold=Mathf.Min(11,highLowThreshold+1);
+                Text(m-91,430,182,41,"ПОРОГ   "+Orbit.Ranks[highLowThreshold],17,gold);
+            }
             if (!p.Moving && p.owner>=0 && (t==5 || t==6))
-                Text(m-185,90,370,35,t==5?"Сектор ×"+Orbit.Prizes[p.a]:"Победитель № "+(p.a+1),19,gold);
-            if (viewing || (p.Moving && !(t==Orbit.Crash && p.owner==seat && p.gross<0)))
+                Text(m-185,90,370,35,t==5?"Сектор ×"+(Orbit.Prizes[p.a]==0?"0.2":Orbit.Prizes[p.a].ToString()):"Победитель № "+(p.a+1),19,gold);
+            if (viewing || (p.Moving && t!=Orbit.Plinko && !(t==Orbit.Crash && p.owner==seat && p.gross<0)))
                 return;
             if(promptUntil>Time.time)Text(m-265,435,530,50,prompt,18,gold);
             string instruction=t==0?"На поле   "+total+"   •   Выберите ставки и нажмите «Пуск»":
                 t==1 && g.stake>0?"Ваш ход   /   "+Mathf.CeilToInt(g.handTime)+" с":
-                t==6?"Машина № "+(runner+1)+"   /   Выберите дорожку и нажмите «Старт»":"";
+                t==6?"Утка № "+(runner+1)+"   /   Выберите дорожку и нажмите «Старт»":"";
             if(instruction!="")
             {
                 Fill(m-241,484,482,37,navy,.9f);

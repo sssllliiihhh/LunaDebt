@@ -27,6 +27,21 @@ namespace Luna
         public float age, duration;
         public int[] chips;
         public bool free;
+        // The head is the latest wager. Older drops share the cabinet owner and duration.
+        public Play older;
+        public const int DropLimit=32;
+        public int Airborne
+        {
+            get {int n=0;for(var ball=this;ball!=null && ball.Moving;ball=ball.older)n++;return n;}
+        }
+        public bool CanDrop(int id)=>!Busy || (owner==id && Airborne<DropLimit);
+        public void SetPath(int path,int risk)
+        {
+            a=path;added=risk;b=0;
+            for(int n=path;n>0;n>>=1)b+=n&1;
+            c=Orbit.Bins[risk][b];
+        }
+        internal int secret;
         internal float crashAt; // Host-only. The threshold never enters a live snapshot.
         public bool Busy => owner >= 0 && (age < duration + .42f || gross < 0);
         public bool Moving => owner >= 0 && age < duration;
@@ -35,13 +50,13 @@ namespace Luna
     public sealed partial class Orbit
     {
         public const int Plinko=12,Crash=13;
-        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-17,-17,-17,-17,14,14,-18,-13,-8,-6,5,0,0,0,0,0,0,9,18,-5,-5,6,5,6,12,6,12,6,12,6,12,6,12,-11,-11,-11,10,10,10};
-        public static readonly float[] Z = {-4,-5,-5,-15,-15,3,-1,3,7,-5,-1,3,7,1,7,16,16,16,-1,-1,16,16,16,16,16,10,-15,-15,4,10,4,10,16,16,16,16,16,16,16,16,16,16,-5,1,7,-5,1,7};
-        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3,5,6,7,8,9,10,11,0,3,3,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,12,13,13,13};
+        public static readonly float[] X = {0,14,-17,14,-14,0,-17,-17,-17,-17,-17,-17,-17,14,14,-18,-13,-8,-6,5,0,0,0,0,0,0,9,18,-5,-5,6,5,6,12,6,12,6,12,6,12,6,12,-11,-11,-11,10,10,10,-17,-17,-17,-6,-5,-5,10,10,10,-11,-11,-11,-17,-17,-17,-17,-17,-17,-11,-11,-11};
+        public static readonly float[] Z = {-4,-5,-5,-15,-15,3,-1,3,7,-5,-1,3,7,1,7,16,16,16,-1,-1,16,16,16,16,16,10,-15,-15,4,10,4,10,16,16,16,16,16,16,16,16,16,16,-5,1,7,-5,1,7,-5,-1,3,-1,4,10,-5,1,7,-5,1,7,-5,-1,3,-5,-1,3,-5,1,7};
+        static readonly int[] kinds = {0,1,2,3,4,0,2,2,2,2,2,2,2,1,1,0,1,3,5,6,7,8,9,10,11,0,3,3,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,12,13,13,13,14,14,14,15,15,15,16,16,16,17,17,17,18,18,18,19,19,19,20,20,20};
         public static int Kind(int id) => id < 0 ? -1 : kinds[id];
         public static int Multiplier(int id) => id >= 15 && id<=17 ? 3 : 1;
         public static readonly float[] Radius = Array.ConvertAll(kinds,k => k==4 ? 1f : k==2 || k==3 ? 1.25f : 1.8f);
-        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","ГОНКИ","ВЫШЕ 8","МОНЕТА","НАПЁРСТКИ","ТРИ КОСТИ","ДУЭЛЬ","ПЛИНКО","КРАШ"};
+        public static readonly string[] Names = {"РУЛЕТКА","БЛЭКДЖЕК","СЛОТЫ","КОСТИ","БАР","ФОРТУНА","УТИНЫЕ БЕГА","ВЫШЕ 8","МОНЕТА","НАПЁРСТКИ","ТРИ КОСТИ","ДУЭЛЬ","ПЛИНКО","КРАШ","КЕНО","КОЛЕСО ЦВЕТОВ","ЛЕДЯНОЙ ПЕРЕХОД","БАШНЯ ДРАКОНА","ПОКЕР НА ОДНОГО","САПЁР","БАККАРА"};
         public readonly Play[] tables = new Play[X.Length];
         // One base-six number per column, top symbol in the least significant digit.
         public static int Symbol(int column,int row) => column/(row==0?1:row==1?6:36)%6;
@@ -124,12 +139,14 @@ namespace Luna
             if (g != null && g.stake > 0)
             {
                 if(Kind(g.table)==Crash)EndFlight(g,false);
+                else if(IsBoard(Kind(g.table)))CloseBoard(g);
+                else if(IsStreetDice(g))ResolveBoard(g,100,"Возврат");
                 else {tables[g.table].added = 0;Finish(g);}
             }
 
             foreach (var p in tables)
                 if (p.owner == id)
-                    p.owner = 6;
+                    for(var ball=p;ball!=null;ball=ball.older)ball.owner=6;
             if(id==Leader && g!=null && g.seated)boarding=0;
             team[id] = null;
             streak[id]=0;
@@ -193,7 +210,7 @@ namespace Luna
             for(int i=0;i<X.Length;i++)
             {
                 if(floor!=0 && !OnFloor(floor,i))continue;
-                if(Kind(i)==2 && z>Z[i]+.2f) continue;
+                if((Kind(i)==2 || IsBoard(Kind(i))) && z>Z[i]+.2f) continue;
                 float d=Dist(x,z,i)-Radius[i];
                 if(d<gap){ best=i; gap=d; }
             }
@@ -247,6 +264,35 @@ namespace Luna
             {
                 g.stake=0;g.wait=g.handTime=0;g.table=-1;g.result=g.cards=g.dealer="";
             }
+        }
+
+        // Bounded by DropLimit. Resolve oldest first even if one slow frame finishes the whole chain.
+        void AdvanceDrops(int t,Play head,float dt)
+        {
+            var ball=head.older;
+            if(ball.older!=null)AdvanceDrops(t,ball,dt);
+            bool falling=ball.Moving;
+            ball.age+=dt;
+            if(falling && !ball.Moving)Settle(t,ball);
+            if(!ball.Busy)head.older=null;
+        }
+
+        void Settle(int t,Play p)
+        {
+            bank += p.gross-(p.free?p.bet:0);
+            if(p.owner<6 && team[p.owner]!=null)
+            {
+                int gain=p.gross-p.bet;
+                if(gain>0)streak[p.owner]+=gain;
+                else if(gain<0)streak[p.owner]=0;
+                if(gain>=100*Scale || streak[p.owner]>=150*Scale)
+                {
+                    Celebrate(p.owner);
+                    streak[p.owner]=0;
+                }
+            }
+            if (Kind(t) == task && ++progress == 3)
+                tickets += 2;
         }
 
         public void Tick(float dt)
@@ -303,23 +349,8 @@ namespace Luna
                     p.age=endAge;
                 }
                 else p.age += dt;
-                if (moving && !p.Moving && p.gross >= 0)
-                {
-                    bank += p.gross-(p.free?p.bet:0);
-                    if(p.owner<6 && team[p.owner]!=null)
-                    {
-                        int gain=p.gross-p.bet;
-                        if(gain>0)streak[p.owner]+=gain;
-                        else if(gain<0)streak[p.owner]=0;
-                        if(gain>=100*Scale || streak[p.owner]>=150*Scale)
-                        {
-                            Celebrate(p.owner);
-                            streak[p.owner]=0;
-                        }
-                    }
-                    if (Kind(t) == task && ++progress == 3)
-                        tickets += 2;
-                }
+                if(p.older!=null)AdvanceDrops(t,p,dt);
+                if(moving && !p.Moving && p.gross>=0)Settle(t,p);
             }
 
             foreach (var g in team)
@@ -329,8 +360,9 @@ namespace Luna
 
                     if (g.stake > 0 && Kind(g.table)!=Crash && ((g.handTime -= dt) <= 0 || seconds <= 0))
                     {
-                        tables[g.table].added = 0;
-                        Finish(g);
+                        if(IsBoard(Kind(g.table)))CloseBoard(g);
+                        else if(IsStreetDice(g))ResolveBoard(g,100,"Возврат");
+                        else {tables[g.table].added = 0;Finish(g);}
                     }
                 }
 
@@ -409,7 +441,7 @@ namespace Luna
 
         public const float FlightTime=9f;
         public static int FlightRate(float age)=>age>=FlightTime?1000:(int)(100*Math.Pow(10,age/FlightTime));
-        public static readonly int[][] Bins={new[]{100,30,14,8,2,8,14,30,100},new[]{280,50,9,5,1,5,9,50,280}};
+        public static readonly int[][] Bins={new[]{100,30,12,8,2,8,12,30,100},new[]{240,50,12,5,1,5,12,50,240}};
         void EndFlight(Guest g,bool collect)
         {
             var p=tables[g.table];
@@ -487,6 +519,16 @@ namespace Luna
                 return;
             if (g.stake > 0)
             {
+                if(IsStreetDice(g))
+                {
+                    if(t==g.table && choice==4 && !tables[t].Moving)RollStreetDice(g);
+                    return;
+                }
+                if(IsBoard(Kind(g.table)))
+                {
+                    if(t==g.table && tables[t].owner==id)BoardAction(g,Kind(t),choice);
+                    return;
+                }
                 if(Kind(g.table)==Crash)
                 {
                     if(t==g.table && choice==1 && tables[t].owner==id && tables[t].age>0 && tables[t].gross<0)EndFlight(g,true);
@@ -543,11 +585,11 @@ namespace Luna
                     bet+=amount;
                 }
             }
-            int lastChoice=kind==Crash?0:kind>=7?(kind==9?2:1):kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? (level>=2?3:2) : 0;
-            if (bet<MinBet(t) || bet>MaxBet(t) || bet>Funds(g) || choice<0 || choice>lastChoice)
+            int lastChoice=IsBoard(kind)?kind==Mines?23:kind==Baccarat?2:kind==ColorWheel?3:0:kind==7?19:kind==Crash?0:kind>=7?(kind==9?2:1):kind==0 ? Fields-1 : kind==6 ? 3 : kind==3 ? 4 : 0;
+            if (bet<MinBet(t) || bet>MaxBet(t) || bet>Funds(g) || choice<0 || choice>lastChoice || (kind==3 && choice==3 && level<2))
                 return;
-            if (tables[t].Busy)
-                return;
+            var previous=tables[t];
+            if(kind==Plinko?!previous.CanDrop(id):previous.Busy)return;
             var play = new Play
             {
                 owner = id,
@@ -562,7 +604,17 @@ namespace Luna
             if(play.free)g.perks&=~(1<<Coin);
             else bank-=bet;
             g.stake = bet;
-            if(kind==Crash)
+            if(kind==3 && choice==4)
+            {
+                play.added=4;
+                RollStreetDice(g);
+            }
+            else if(IsBoard(kind))
+            {
+                play.duration=0;
+                OpenBoard(g,kind,choice);
+            }
+            else if(kind==Crash)
             {
                 play.duration=FlightTime;
                 double peak=Math.Min(10,Math.Max(1,.96/(1-rng.NextDouble())));
@@ -570,10 +622,15 @@ namespace Luna
             }
             else if(kind==Plinko)
             {
-                play.duration=3.15f;play.added=choice;
-                play.a=rng.Next(256);
-                for(int n=play.a;n>0;n>>=1)play.b+=n&1;
-                play.c=Bins[choice][play.b];
+                play.duration=3.15f;
+                play.SetPath(rng.Next(256),choice);
+                if(previous.owner==id && previous.Busy)
+                {
+                    play.older=previous;
+                    var tail=play;
+                    for(int n=1;n<Play.DropLimit && tail.older!=null;n++)tail=tail.older;
+                    tail.older=null; // Trim only settled markers when all slots are occupied.
+                }
                 play.cards="×"+(play.c/10f).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture);
                 Pay(g,(int)((long)bet*play.c/10),play.cards);
             }
@@ -584,7 +641,13 @@ namespace Luna
                 if(kind==7)
                 {
                     play.a=rng.Next(13);
-                    result=play.a==6?-1:play.a<6?0:1;
+                    int threshold=2+choice/2;
+                    play.b=threshold;
+                    int hits=(choice&1)==0?threshold:12-threshold;
+                    int payoff=play.a==threshold?bet:(choice%2==0?play.a<threshold:play.a>threshold)?(int)((long)bet*115/(10*hits)):0;
+                    play.cards="Карта "+Ranks[play.a]+"   •   Порог "+Ranks[threshold];
+                    Pay(g,payoff,play.cards);
+                    return;
                 }
                 else if(kind==8 || kind==9)result=play.a=rng.Next(kind==8?2:3);
                 else if(kind==10)
@@ -615,7 +678,7 @@ namespace Luna
             {
                 play.a=rng.Next(Prizes.Length);
                 int mult=Prizes[play.a];
-                Pay(g,bet*mult,"×"+mult);
+                Pay(g,mult==0?bet/5:bet*mult,mult==0?"Возврат ×0.2":"×"+mult);
             }
             else if(kind==6)
             {
@@ -702,6 +765,12 @@ namespace Luna
                     w.Write(p.dealer);
                     w.Write(p.age);
                     w.Write(p.duration);
+                    for(var ball=p.older;ball!=null;ball=ball.older)
+                    {
+                        w.Write(true);w.Write((byte)ball.a);w.Write((byte)ball.added);
+                        w.Write(ball.age);w.Write(ball.bet);w.Write(ball.gross);w.Write(ball.free);
+                    }
+                    w.Write(false);
                 }
 
                 w.Write(beacon);
@@ -768,6 +837,15 @@ namespace Luna
                     p.dealer = r.ReadString();
                     p.age = r.ReadSingle();
                     p.duration = r.ReadSingle();
+                    var tail=p;
+                    for(int n=1;r.ReadBoolean();n++)
+                    {
+                        if(n>=Play.DropLimit)throw new InvalidDataException();
+                        var ball=new Play{owner=p.owner,turn=p.turn-n,duration=p.duration};
+                        ball.SetPath(r.ReadByte(),r.ReadByte());
+                        ball.age=r.ReadSingle();ball.bet=r.ReadInt32();ball.gross=r.ReadInt32();ball.free=r.ReadBoolean();
+                        tail.older=ball;tail=ball;
+                    }
                 }
 
                 o.beacon = r.ReadInt32();
