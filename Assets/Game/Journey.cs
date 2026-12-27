@@ -139,21 +139,15 @@ namespace Luna
                 h.Box(P(2.22f*side,1.64f,front+.193f),.055f,1.65f,.016f,enamel);
                 h.Box(P(2.22f*side,.70f,front+.23f),1.50f,.084f,.31f,copper);
                 h.Box(P(1.24f*side,1.47f,front-.035f),.14f,2.96f,.39f,copper);
-                h.Box(P(2.73f*side,1.25f,-1.69f),.43f,.12f,3.02f,copper);
-                h.Box(P(2.73f*side,1.65f,-1.69f),.41f,.09f,2.85f,Gold);
-                for(int n=0;n<6;n++)
+                if(side>0)
                 {
-                    float z=-2.9f+n*.52f;
-                    int tint=StyleColors[n%StyleColors.Length];
-                    if(side<0)
+                    h.Box(P(2.73f,1.25f,-1.69f),.43f,.12f,3.02f,copper);
+                    h.Box(P(2.73f,1.65f,-1.69f),.41f,.09f,2.85f,Gold);
+                    for(int n=0;n<6;n++)
                     {
-                        h.Box(P(side*2.67f,1.41f,z),.25f,.409f,.24f,tint);
-                        h.Box(P(side*2.67f,1.57f,z),.32f,.10f,.40f,Shade(tint,.75f));
-                    }
-                    else
-                    {
-                        h.Ring(P(side*2.67f,1.30f,z),.135f,0,.065f,copper,12);
-                        h.Box(P(side*2.67f,1.47f,z),.15f,.254f,.19f,tint);
+                        float z=-2.9f+n*.52f;
+                        h.Ring(P(2.67f,1.30f,z),.135f,0,.065f,copper,12);
+                        h.Box(P(2.67f,1.47f,z),.15f,.254f,.19f,StyleColors[n%StyleColors.Length]);
                     }
                 }
                 h.Box(P(side*2.47f,2.87f,front+.30f),.157f,.21f,.176f,warm);
@@ -164,12 +158,11 @@ namespace Luna
             for(int col=0;col<14;col++)
                 h.Box(P(-2.82f+col*.434f,2.48f,front+.60f),.425f,.105f,.73f,
                     col%2==0?0x4a775e:0xbd805d);
-            h.Box(P(0,.48f,-3.89f),4.1f,.96f,.74f,enamel);
-            h.Box(P(0,1.015f,-3.89f),4.27f,.115f,.84f,copper);
-            h.Box(P(1.1f,1.178f,-3.81f),.53f,.20f,.35f,Ink);
-            h.Box(P(1.1f,1.282f,-3.77f),.36f,.024f,.221f,Mint);
-            h.Box(P(-1.22f,1.77f,back+.14f),1.90f,1.31f,.087f,0x533450);
-            h.Box(P(1.22f,1.77f,back+.14f),1.90f,1.31f,.087f,0x2c4055);
+            h.Box(P(1.9f,.48f,-3.89f),1.78f,.96f,.74f,enamel);
+            h.Box(P(1.9f,1.015f,-3.89f),1.86f,.115f,.84f,copper);
+            h.Box(P(1.9f,1.178f,-3.81f),.53f,.20f,.35f,Ink);
+            h.Box(P(1.9f,1.282f,-3.77f),.36f,.024f,.221f,Mint);
+            h.Box(P(1.94f,1.77f,back+.14f),1.65f,1.31f,.087f,0x2c4055);
             for(int i=0;i<2;i++)
             {
                 float z=1.82f+i*.86f;
@@ -179,8 +172,8 @@ namespace Luna
             var shop=MeshObject("Outfitter beside the house",h);
             shop.position=Cottage+new Vector3(Orbit.ShopX,0,0);
             Inscription(shop,"ШТОФ  И  ФИШКА",new Vector3(0,2.95f,front+.271f),.27f,Gold).transform.localRotation=Quaternion.Euler(0,180,0);
-            Inscription(shop,"ОДЕЖДА",new Vector3(-1.22f,1.92f,back+.20f),.188f,0xffbdce).transform.localRotation=Quaternion.Euler(0,180,0);
-            Inscription(shop,"СНАРЯЖЕНИЕ",new Vector3(1.22f,1.92f,back+.20f),.163f,Mint).transform.localRotation=Quaternion.Euler(0,180,0);
+            BuildFittingRoom(shop);
+            Inscription(shop,"СНАРЯЖЕНИЕ",new Vector3(1.94f,1.92f,back+.20f),.163f,Mint).transform.localRotation=Quaternion.Euler(0,180,0);
         }
 
         void BuildJourney()

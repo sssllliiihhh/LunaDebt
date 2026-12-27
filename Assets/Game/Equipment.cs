@@ -16,6 +16,14 @@ namespace Luna
             int shift=2*(piece/3);
             return (outfit&~(3<<shift)) | ((piece%3+1)<<shift);
         }
+        public static bool OutfitVisible(int outfit,int dye,int part)
+        {
+            bool hat=(outfit&3)!=0;
+            if(part>=28)return hat && ((outfit>>2)&3)==part-27;
+            if(part>=21)return dye==part-20;
+            if(part>=3 && part<6 && hat)return false;
+            return ((outfit>>(2*(part/3)))&3)==part%3+1;
+        }
         public bool CanDress(Guest g)=>phase==1 && route==Stop.Home && !g.seated && AtShop(g);
 
         void RestoreClothes(Guest g,int unlocked)

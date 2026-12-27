@@ -14,15 +14,17 @@ namespace Luna
             new[]{"Очки","Монокль","Маска"}};
         static readonly int[] Dye={0,0x68bca9,0xca725a,0x898bda,0xdba743,0x70a1d3,0x8cbb61,0xc993b1};
         static readonly int[] StyleColors={0x72c6c1,0xd48d6c,0xd7b362};
-        readonly Transform[,] outfits=new Transform[6,28];
-        int wardrobeCategory,bagPage;
-        bool wardrobeOpen,shopOpen;
-        int fittingPiece=-1;
+        const int OutfitMeshes=31;
+        readonly Transform[,] outfits=new Transform[6,OutfitMeshes];
+        int bagPage;
+        bool shopOpen;
+        int fittingPiece=-1,trialOutfit,trialMask;
+        bool fittingWasInShop;
 
         void CloseShop()
         {
             shopOpen=false;
-            fittingPiece=-1;
+            ClearFitting();
         }
 
         void SyncWardrobe()
@@ -54,9 +56,28 @@ namespace Luna
                     switch(category)
                     {
                         case 0:
-                            h.Ring(U*1.777f,.422f,0,.047f,dark,18);
-                            h.Ring(U*1.824f,.281f+style*.022f,0,.10f+style*.067f,color,style==2?8:18);
-                            h.Ring(U*1.839f,.288f+style*.022f,.25f,.047f,Gold,16);
+                            if(style==0)
+                            {
+                                h.Ring(U*1.783f,.334f,0,.126f,color,20);
+                                h.Box(P(0,1.802f,.286f),.46f,.041f,.34f,dark);
+                                h.Ring(U*1.91f,.032f,0,.014f,Gold,10);
+                            }
+                            else if(style==1)
+                            {
+                                h.Ring(U*1.782f,.423f,0,.053f,dark,24);
+                                h.Ring(U*1.835f,.328f,0,.194f,dark,24);
+                                h.Ring(U*1.859f,.333f,.313f,.047f,color,24);
+                                h.Ring(U*2.029f,.263f,0,.044f,dark,24);
+                            }
+                            else
+                            {
+                                h.Ring(U*1.782f,.371f,.313f,.113f,Gold,20);
+                                for(int tooth=0;tooth<5;tooth++)
+                                {
+                                    var radial=Dir(tooth*Tau/5);
+                                    VTooth(h,radial,color);
+                                }
+                            }
                             break;
                         case 1:
                             for(int n=-3;n<=3;n++)
@@ -102,6 +123,20 @@ namespace Luna
                     outfits[id,category*3+style]=mesh;
                     mesh.gameObject.SetActive(false);
                 }
+            for(int style=0;style<3;style++)
+            {
+                var hair=new Hall();
+                int color=StyleColors[style];
+                // The ends remain visible below the hat while the crown stays inside it.
+                hair.Box(P(0,1.745f,-.186f),.51f,.07f,.26f,Shade(color,.62f));
+                for(int side=-1;side<=1;side+=2)
+                    for(int n=0;n<=style;n++)
+                        hair.Box(P(side*.285f,1.747f-.024f*n,-.14f+n*.058f),
+                            .075f,.051f,.21f-n*.027f,n%2==0?color:Shade(color,.63f));
+                var trim=MeshObject("Hair under hat",hair,actors[id]);
+                outfits[id,28+style]=trim;
+                trim.gameObject.SetActive(false);
+            }
             for(int i=1;i<Dye.Length;i++)
             {
                 var h=new Hall();
@@ -113,105 +148,24 @@ namespace Luna
             }
         }
 
+        static void VTooth(Hall h,System.Numerics.Vector3 radial,int color)
+        {
+            var point=radial*.34f+U*1.895f;
+            var across=System.Numerics.Vector3.Cross(U,radial)*.089f;
+            h.Tri(point-across,point+U*.16f+radial*.012f,point+across,color);
+            h.Tri(point+across,point+U*.16f+radial*.012f,point-across,Shade(color,.81f));
+        }
+
         void DressGuest(int id,Guest g)
         {
-            for(int n=0;n<28;n++)
+            for(int n=0;n<OutfitMeshes;n++)
             {
-                bool on=n<21?((g.outfit>>(2*(n/3)))&3)==n%3+1:g.dye==n-20;
+                bool on=Orbit.OutfitVisible(g.outfit,g.dye,n);
                 var piece=outfits[id,n];
                 if(piece.gameObject.activeSelf!=on)piece.gameObject.SetActive(on);
             }
         }
 
-        Transform fittingModel;
-        Camera fittingCamera;
-        RenderTexture fittingImage;
-        Transform[] fittingPieces;
-        int fittingSeat=-1,fittingLook=-1;
-        void DrawFittingPreview(float mid)
-        {
-            int preview=Orbit.TryOn(Me.outfit,fittingPiece);
-            int current=preview|(Me.dye<<14);
-            if(Event.current.type==EventType.Repaint)
-            {
-                if(fittingSeat!=seat)
-                {
-                    if(fittingModel!=null)Destroy(fittingModel.gameObject);
-                    if(fittingCamera==null)
-                    {
-                        fittingImage=new RenderTexture(168,248,16);
-                        fittingCamera=new GameObject("Wardrobe camera").AddComponent<Camera>();
-                        fittingCamera.enabled=false;
-                        fittingCamera.orthographic=true;
-                        fittingCamera.orthographicSize=1.17f;
-                        fittingCamera.clearFlags=CameraClearFlags.SolidColor;
-                        fittingCamera.backgroundColor=Tone(0x261d38);
-                        fittingCamera.targetTexture=fittingImage;
-                        fittingCamera.farClipPlane=12;
-                        fittingCamera.transform.position=new Vector3(933,1.05f,3.8f);
-                        fittingCamera.transform.rotation=Quaternion.LookRotation(new Vector3(-3,-.09f,-3.8f));
-                    }
-                    fittingModel=Instantiate(actors[seat]);
-                    fittingModel.SetPositionAndRotation(new Vector3(930,0,0),Quaternion.identity);
-                    fittingPieces=new Transform[28];
-                    for(int n=0;n<fittingPieces.Length;n++)fittingPieces[n]=fittingModel.GetChild(outfits[seat,n].GetSiblingIndex());
-                    fittingSeat=seat;
-                    fittingLook=-1;
-                }
-                if(fittingLook!=current)
-                {
-                    for(int n=0;n<fittingPieces.Length;n++)
-                        fittingPieces[n].gameObject.SetActive(n<21?((preview>>(2*(n/3)))&3)==n%3+1:Me.dye==n-20);
-                    fittingModel.gameObject.SetActive(true);
-                    fittingCamera.Render();
-                    fittingModel.gameObject.SetActive(false);
-                    fittingLook=current;
-                }
-            }
-            if(fittingImage!=null)GUI.DrawTexture(new Rect(mid-452,185,119,176),fittingImage);
-        }
-
-        void DrawWardrobe(float mid)
-        {
-            Rounded(mid-414,135,828,354,16,navy);
-            DrawFittingPreview(mid+59);
-            Text(mid-280,142,312,36,"ГАРДЕРОБ",21,cream,true);
-            Text(mid+104,142,186,36,"БИЛЕТЫ  "+game.tickets,17,gold);
-            if(Btn(mid-246,187,42,"‹",tile,43)){wardrobeCategory=(wardrobeCategory+6)%7;fittingPiece=-1;}
-            if(Btn(mid+327,187,42,"›",tile,43)){wardrobeCategory=(wardrobeCategory+1)%7;fittingPiece=-1;}
-            Text(mid-228,187,456,43,ClothingKinds[wardrobeCategory],20,teal);
-            for(int style=0;style<3;style++)
-            {
-                int piece=wardrobeCategory*3+style;
-                float x=mid-248+206*style;
-                bool owned=(Me.clothesOwned&(1<<piece))!=0;
-                bool on=((Me.outfit>>(2*wardrobeCategory))&3)==style+1;
-                if(fittingPiece==piece)Rounded(x-2,234,186,166,13,teal);
-                Rounded(x,237,182,160,13,tile);
-                GUI.DrawTexture(new Rect(x+72,241,38,38),Badge(Orbit.Goods.Length+piece));
-                Text(x,275,182,33,ClothingNames[wardrobeCategory][style],16,StyleColors[style]);
-                string action=on?"СНЯТЬ":owned?"НАДЕТЬ":"КУПИТЬ  "+Orbit.ClothingPrice(piece)+" Б.";
-                if(Btn(x+9,309,164,fittingPiece==piece?"СБРОСИТЬ ПРИМЕРКУ":"ПРИМЕРИТЬ",tile,33))
-                    fittingPiece=fittingPiece==piece?-1:piece;
-                if(owned || game.tickets>=Orbit.ClothingPrice(piece))
-                {
-                    if(Btn(x+9,349,164,action,on?gold:teal,37))
-                    {
-                        Act(140+piece);
-                        fittingPiece=-1;
-                    }
-                }
-                else Text(x+9,349,164,37,action,15,muted);
-            }
-            Text(mid-397,359,123,29,fittingPiece<0?"ВАШ НАРЯД":"ПРИМЕРКА",13,fittingPiece<0?cream:teal);
-            Text(mid-260,407,132,35,"ЦВЕТ КОРПУСА",13,cream);
-            for(int i=0;i<Dye.Length;i++)
-            {
-                float x=mid-124+i*46;
-                Rounded(x-2,410,38,38,9,Me.dye==i?Gold:navy);
-                if(Btn(x,412,34,"",i==0?colors[seat]:Dye[i],34))Act(170+i);
-            }
-        }
     }
 }
 #endif

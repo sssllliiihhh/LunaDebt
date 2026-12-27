@@ -332,6 +332,17 @@ class Check
         var appearance=dressed.outfit;
         int fitting=Orbit.TryOn(appearance,0);
         Is(fitting==1 && dressed.outfit==appearance && styleRoom.tickets==3 && dressed.clothesOwned==2);
+        for(int hat=0;hat<3;hat++)
+            for(int hair=3;hair<6;hair++)
+            {
+                int combined=Orbit.TryOn(Orbit.TryOn(0,hair),hat);
+                Is(Orbit.OutfitVisible(combined,0,hat) && !Orbit.OutfitVisible(combined,0,hair));
+                Is(Orbit.OutfitVisible(combined,0,25+hair));
+                Is(Orbit.OutfitVisible(Orbit.TryOn(0,hair),0,hair));
+            }
+        Is(!styleRoom.AtShopCounter(dressed));
+        dressed.x=Orbit.ShopX+1.6f;dressed.z=-2.6f;
+        Is(styleRoom.AtShopCounter(dressed));
         dressed.x=-3;dressed.z=-2;
         styleRoom.Action(0,140,0);styleRoom.Action(0,100,0);
         Is(styleRoom.tickets==3 && dressed.outfit==appearance && dressed.inventory==0);

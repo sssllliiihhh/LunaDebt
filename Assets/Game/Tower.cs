@@ -128,6 +128,8 @@ namespace Luna
         public bool AtShop(Guest g)=>phase==1 && route==Stop.Home && g!=null && !g.seated &&
             Math.Abs(g.x-ShopX)<2.24f && g.z>ShopBack+1.3f && g.z<ShopFront-.4f;
 
+        public bool AtShopCounter(Guest g)=>AtShop(g) && g.x>ShopX+.83f && g.z<ShopBack+3.08f;
+
         static bool ShopBlocked(float x,float z)
         {
             float dx=Math.Abs(x-ShopX);

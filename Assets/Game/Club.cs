@@ -103,7 +103,7 @@ namespace Luna
             for (int k = -1; k <= 1; k += 2)
             {
                 h.Box(Hall.P(k * .145f, 1.505f, .37f), .062f, .135f, .025f, Hall.Ice);
-                h.Box(Hall.P(k * .27f, 1.78f, 0), .13f, .19f, .17f, Hall.Gold);
+                h.Box(Hall.P(k * .27f, 1.687f, 0), .13f, .143f, .17f, Hall.Gold);
                 h.Box(Hall.P(k * .39f, 1.46f, 0), .075f, .28f, .27f, Hall.Dark);
             }
 
@@ -322,6 +322,7 @@ namespace Luna
             if(fittingCamera!=null)Destroy(fittingCamera.gameObject);
             if(fittingModel!=null)Destroy(fittingModel.gameObject);
             if(fittingImage!=null)Destroy(fittingImage);
+            if(mirrorMaterial!=null)Destroy(mirrorMaterial);
             Font.textureRebuilt -= RefreshAtlas;
             if (lettering != null) Destroy(lettering);
             Mute();
@@ -410,8 +411,10 @@ namespace Luna
         {
             if(game.AtShop(Me))
             {
-                if(shopOpen)CloseShop();
-                else {shopOpen=true;wardrobeOpen=false;}
+                if(shopOpen){shopOpen=false;return;}
+                int piece=LookAtClothing();
+                if(piece>=0)TryClothing(piece);
+                else if(game.AtShopCounter(Me))shopOpen=true;
                 return;
             }
             if(Inside && !atTable && InReach){Act(81);return;}
@@ -546,7 +549,7 @@ namespace Luna
             if (watch >= 0 && game.team[watch] == null)
                 watch = -1;
             pad = Vector2.zero;
-            if(shopOpen && (!game.AtShop(Me) || Input.GetKeyDown(KeyCode.Escape)))CloseShop();
+            if(shopOpen && (!game.AtShopCounter(Me) || Input.GetKeyDown(KeyCode.Escape)))shopOpen=false;
             if (!atTable && watch < 0 && !mapOpen && !shopOpen)
                 Touches();
             else

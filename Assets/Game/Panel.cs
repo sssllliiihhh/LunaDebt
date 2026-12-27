@@ -234,12 +234,10 @@ namespace Luna
             }
             if (game.bonus > 0 && game.collector >= 0)
                 Text(mid - 220, 80, 440, 32, calls[game.collector] + "   •   ЖЕТОН   +"+game.TokenValue, 16, gold);
-            if(shopOpen && game.AtShop(Me))
+            if(shopOpen && game.AtShopCounter(Me))
             {
-                if(Btn(mid-186,86,165,"СНАРЯЖЕНИЕ",wardrobeOpen?tile:teal,41)){wardrobeOpen=false;fittingPiece=-1;}
-                if(Btn(mid-11,86,165,"ОДЕЖДА",wardrobeOpen?teal:tile,41))wardrobeOpen=true;
-                if(Btn(mid+164,86,157,"ВЫЙТИ",tile,41)){CloseShop();return;}
-                if(wardrobeOpen)DrawWardrobe(mid);else DrawGoods(mid);
+                if(Btn(mid+160,88,132,"ЗАКРЫТЬ",tile,38)){shopOpen=false;return;}
+                DrawGoods(mid);
                 return;
             }
             if (watch < 0 && !atTable)
@@ -272,7 +270,7 @@ namespace Luna
                 else if(!Inside)
                 {
                     string hint=game.route==Stop.Home?"Магазин слева от дома   •   Лимузин во дворе":game.route==Stop.Entrance?"Пройдите к лифту":"Сядьте в лимузин у выхода";
-                    if(game.AtShop(Me))hint="Покупки за командные билеты";
+                    if(game.AtShop(Me))hint="Одежда слева   •   Зеркало прямо   •   Снаряжение справа";
                     if(game.boarding>0)hint="Отправление через "+Mathf.CeilToInt(game.boarding)+" с   •   "+game.Boarded+" / "+game.Count;
                     else if(Me.seated)hint="В машине   •   Ждём команду";
                     int resident=game.NearResident(Me);
@@ -288,8 +286,9 @@ namespace Luna
                     }
                     Rounded(mid-227,473,454,40,10,navy);
                     Text(mid-225,473,450,40,hint,16,gold);
-                    if(game.AtShop(Me) && Btn(mid-163,405,326,(Application.isMobilePlatform?"":"E   /   ")+"ОТКРЫТЬ МАГАЗИН",teal,53))
-                        Interact();
+                    if(game.AtShopCounter(Me) && fittingPiece<0 && Btn(mid-144,410,288,(Application.isMobilePlatform?"":"E   /   ")+"СНАРЯЖЕНИЕ",teal,45))
+                        shopOpen=true;
+                    DrawFittingControls(mid);
                     if(Me.seated && Btn(mid-165,409,330,"ВЫЙТИ ИЗ МАШИНЫ",tile,48))Act(85);
                     if(game.AtCar(Me) && !Me.seated && Btn(mid-182,403,364,game.route==Stop.Home?"СЕСТЬ   /   В КАЗИНО":"СЕСТЬ   /   ЗАВЕРШИТЬ ДЕНЬ",teal,55))Act(80);
                 }
@@ -321,7 +320,7 @@ namespace Luna
                             watch = i;
                     }
 
-                if(!mapOpen && !game.AtLift(Me) && !game.AtShop(Me)) Text(mid - 10, 260, 20, 20, "•", 18, teal);
+                if(!mapOpen && !game.AtLift(Me) && !game.AtShopCounter(Me)) Text(mid - 10, 260, 20, 20, "•", 18, teal);
             }
             else
                 Board(mid);
