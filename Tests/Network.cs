@@ -123,8 +123,8 @@ static class Network
                 for(int frame=0;frame<300;frame++){o=Next();if(o.route==stop)return;}
                 throw new Exception("Travel failed "+o.route);
             }
-            clients[1].Action(90,0);
-            clients[2].Action(92,0);
+            clients[1].Action(Orbit.EmoteAction,0);
+            clients[2].Action(Orbit.EmoteAction+2,0);
             for(int i=0;i<30;i++)
             {
                 o=Next();

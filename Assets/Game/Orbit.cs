@@ -495,6 +495,7 @@ namespace Luna
             Pay(g, pay, g.cards + "  /  " + g.dealer);
         }
 
+        public const int EmoteAction=210, EmoteCount=8;
         public void Action(int id,int choice,int bet,int[] chips=null,int expectedTable=-1)
         {
             var g=team[id];
@@ -530,7 +531,13 @@ namespace Luna
                 return;
             }
             if(choice==93 || choice==94){g.sprinting=choice==93;return;}
-            if(choice==90 || choice==92){g.pose=choice-90;g.gesture=2;return;}
+            if(choice==90 || choice==92)choice+=EmoteAction-90;
+            if(choice>=EmoteAction && choice<EmoteAction+EmoteCount)
+            {
+                g.pose=choice-EmoteAction;
+                g.gesture=2;
+                return;
+            }
             if(choice==80){BoardCar(id);return;}
             if(choice>=100 && choice<=102){Purchase(g,choice-100);return;}
             if(seconds<=0)return;

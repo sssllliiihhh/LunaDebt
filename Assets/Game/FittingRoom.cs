@@ -216,6 +216,7 @@ namespace Luna
 
         void LateUpdate()
         {
+            UpdateEmotes();
             bool inShop=!menu && Me!=null && game.AtShop(Me);
             if(!inShop && fittingWasInShop)ClearFitting();
             fittingWasInShop=inShop;
@@ -249,8 +250,12 @@ namespace Luna
 
             // Cancel the body turn when converting the live hands to local space.
             // The reflected root then applies the turn exactly once, with reversed yaw.
-            var reflectedFacing=Quaternion.Euler(0,-yaw-new GesturePose(Me).turn,0);
-            ReflectPose(position,reflectedFacing);
+            var pose=new GesturePose(Me);
+            var facing=pose.Facing(yaw);
+            var reflectedFacing=new Quaternion(-facing.x,-facing.y,facing.z,facing.w);
+            position+=pose.Offset();
+            distance=position.z-pane.z;
+            ReflectPose(position,Quaternion.Inverse(facing));
             int preview=PreviewLook;
             for(int i=0;i<fittingPieces.Length;i++)
             {

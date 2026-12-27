@@ -463,6 +463,7 @@ namespace Luna
             }
             UpdateTower();
             AnimateShow();
+            if(menu || game.phase!=1 || game.Transit)emotesOpen=false;
             if (menu)
             {
                 cam.fieldOfView = 65;
@@ -519,7 +520,10 @@ namespace Luna
                 watch = -1;
             pad = Vector2.zero;
             if(shopOpen && (!game.AtShopCounter(Me) || Input.GetKeyDown(KeyCode.Escape)))shopOpen=false;
-            if (!atTable && watch < 0 && !mapOpen && !shopOpen)
+            if(atTable || watch>=0 || mapOpen || shopOpen || Me.seated)emotesOpen=false;
+            else if(Input.GetKeyDown(KeyCode.Q))emotesOpen=!emotesOpen;
+            if(emotesOpen && Input.GetKeyDown(KeyCode.Escape))emotesOpen=false;
+            if (!atTable && watch < 0 && !mapOpen && !shopOpen && !emotesOpen)
                 Touches();
             else
                 left = right = -1;
@@ -532,12 +536,12 @@ namespace Luna
                 wire.Input(move.x, move.z, yaw);
             }
 
-            bool run=!atTable && watch<0 && !mapOpen && (sprintButton || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+            bool run=!emotesOpen && !atTable && watch<0 && !mapOpen && (sprintButton || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
             if(run!=fast){fast=run;Act(run?93:94);}
-            if(!atTable && watch<0 && !mapOpen && !shopOpen && Input.GetKeyDown(KeyCode.Space))Act(91);
-            if(Inside && !atTable && watch<0 && Input.GetKeyDown(KeyCode.M))mapOpen=!mapOpen;
+            if(!emotesOpen && !atTable && watch<0 && !mapOpen && !shopOpen && Input.GetKeyDown(KeyCode.Space))Act(91);
+            if(!emotesOpen && Inside && !atTable && watch<0 && Input.GetKeyDown(KeyCode.M))mapOpen=!mapOpen;
             if(mapOpen && Input.GetKeyDown(KeyCode.Escape))mapOpen=false;
-            if(Input.GetKeyDown(KeyCode.E) && watch<0 && !mapOpen)Interact();
+            if(!emotesOpen && Input.GetKeyDown(KeyCode.E) && watch<0 && !mapOpen)Interact();
             var focus = watch < 0 ? Me : game.team[watch];
             float blend = 1 - Mathf.Exp(-19 * Time.deltaTime);
             int near = Inside?Orbit.Near(focus.x, focus.z,game.level):-1;
@@ -576,6 +580,7 @@ namespace Luna
                     destination=target+new Vector3(0,2.96f,-3.1f);
                     fov=50;
                 }
+                else if(Orbit.IsBoard(kind))BoardCamera(kind,ref target,out destination,out fov);
                 else if(kind>=Orbit.Plinko)
                 {
                     target.y=1.99f;
@@ -646,8 +651,10 @@ namespace Luna
                 float step = Mathf.Sin(walk[i]) * speed;
                 var pose = new GesturePose(g);
                 target.y += Mathf.Abs(step) * .06f;
+                var facing=pose.Facing(g.yaw);
+                target+=pose.Offset();
                 a.position = Vector3.Lerp(a.position, target, blend);
-                a.rotation = Quaternion.Slerp(a.rotation, Quaternion.Euler(0, g.yaw + pose.turn, 0), blend);
+                a.rotation = Quaternion.Slerp(a.rotation, facing, blend);
                 PoseArm(arms[i],1,step,pose);
                 PoseArm(leftArms[i],-1,step,pose);
                 for (int k = 0; k < 2; k++)

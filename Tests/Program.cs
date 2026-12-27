@@ -329,6 +329,14 @@ class Check
         dressed.x=Orbit.ShopX;dressed.z=Orbit.ShopZ;
         styleRoom.Action(0,200,2);styleRoom.Action(0,201,2);
         Is(dressed.outfit==2 && dressed.clothesOwned==2);
+        for(int emote=0;emote<Orbit.EmoteCount;emote++)
+        {
+            styleRoom.Action(0,Orbit.EmoteAction+emote,0);
+            var viewer=Orbit.Read(styleRoom.Pack());
+            Is(viewer.team[0].pose==emote && viewer.team[0].gesture==2 && viewer.team[1].gesture<=0);
+        }
+        styleRoom.Tick(2.1f);styleRoom.Action(0,Orbit.EmoteAction+Orbit.EmoteCount,0);
+        Is(dressed.gesture<=0);
         var appearance=dressed.outfit;
         int fitting=Orbit.TryOn(appearance,0);
         Is(fitting==1 && dressed.outfit==appearance && styleRoom.tickets==3 && dressed.clothesOwned==2);

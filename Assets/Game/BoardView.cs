@@ -21,6 +21,12 @@ namespace Luna
         readonly GameBoard[] gameBoards=new GameBoard[Orbit.X.Length];
         int mineCount=3;
         static readonly string[] ColorChoices={"МЯТА","СИНИЙ","РОЗА","ЯНТАРЬ"};
+        static void BoardCamera(int kind,ref Vector3 target,out Vector3 destination,out float fov)
+        {
+            target+=new Vector3(0,.08f,.04f);
+            destination=target+new Vector3(0,3.35f,-2.16f);
+            fov=43;
+        }
         void BuildBoardCabinet(int id)
         {
             int kind=Orbit.Kind(id);

@@ -167,6 +167,17 @@ namespace Luna
             if(Quaternion.Angle(front,fittingModel.rotation)>1 || Vector3.Distance(idle,mirrorGloves[1].position)>.025f)
                 throw new System.Exception("Mirror did not return to idle");
             Debug.Log("Mirror greeting and dance passed");
+            emotesOpen=true;
+            yield return SaveFrame("Emote-Wheel",.35f);
+            for(int i=0;i<Orbit.EmoteCount;i++)
+            {
+                float a=i*Mathf.PI/4;
+                int sector=EmoteSector(new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*135);
+                PickEmote(sector);
+                if(Me.pose!=i || Me.gesture<=0)throw new System.Exception("Wrong emote sector "+i);
+                yield return SaveFrame("Emote-"+i,.49f);
+            }
+            yield return new WaitForSecondsRealtime(1.6f);
             ClearFitting();
             yield return SaveFrame("Wardrobe-Reset");
             Me.x=0;Me.z=-1.2f;yaw=180;pitch=12;

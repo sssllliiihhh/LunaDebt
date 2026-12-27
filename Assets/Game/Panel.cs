@@ -166,6 +166,7 @@ namespace Luna
                 Fill(mid-213,490,426*u,5,teal);
                 return;
             }
+            if(emotesOpen){DrawEmotes(mid);return;}
             if (!atTable && watch < 0 && Inside && !mapOpen)Markers(mid);
             int sec = Mathf.Max(0, Mathf.CeilToInt(game.seconds));
             Panel(14, 12, 330, 66, teal);
@@ -313,8 +314,11 @@ namespace Luna
                 float x = left < 0 ? 126 : (origin.x - safe.x) / scale, y = left < 0 ? 407 : 270 + (safe.center.y - origin.y) / scale;
                 Disc(x, y, 69, cream, .17f);
                 Disc(x + pad.x * 47, y - pad.y * 47, 27, teal, .84f);
-                if(Btn(17,92,96,"ПРИВЕТ",tile,40))Act(90);
-                if(Btn(121,92,96,"ТАНЕЦ",tile,40))Act(92);
+                if(!Me.seated && Btn(17,92,139,Application.isMobilePlatform?"ЭМОЦИИ":"ЭМОЦИИ   Q",tile,43))
+                {
+                    emotesOpen=true;
+                    return;
+                }
                 int row = 0;
                 for (int i = 0; i < 6; i++)
                     if (i != seat && game.team[i] != null)

@@ -103,33 +103,60 @@ namespace Luna
         // so the wave and the two turns have the same phase on every client.
         readonly struct GesturePose
         {
-            public readonly float turn;
-            readonly float weight;
-            readonly float beat;
-            readonly bool dancing;
-
+            readonly int style;
+            readonly float turn,weight,beat,pulse;
             public GesturePose(Guest g)
             {
-                dancing=g.pose==2;
-                float left=Mathf.Max(0,g.gesture);
-                float elapsed=2-left;
-                weight=Mathf.SmoothStep(0,1,Mathf.Min(left,elapsed)/.18f);
-                beat=Mathf.Sin(elapsed*12);
-                turn=dancing?left*360:0;
+                style=g.pose;
+                float left=Mathf.Max(0,g.gesture),t=2-left;
+                weight=Mathf.SmoothStep(0,1,Mathf.Min(left,t)/.18f);
+                beat=Mathf.Sin(t*12);
+                pulse=Mathf.Sin(t*Mathf.PI*3);
+                turn=style==2?left*360:0;
             }
 
-            public float ArmWeight(int side)=>side>0 || dancing?weight:0;
+            public Quaternion Facing(float yaw)
+            {
+                float bend=style==1?24+4*pulse:style==5?13:0;
+                float lean=style==6?-14:style==7?16*pulse:0;
+                return Quaternion.Euler(weight*bend,yaw+turn,weight*lean);
+            }
+            public Vector3 Offset()
+            {
+                if(weight<=0)return Vector3.zero;
+                float hop=style==4?.128f*Mathf.Abs(pulse):style==2?.064f*Mathf.Abs(beat):0;
+                return Vector3.up*(weight*hop);
+            }
+            public float ArmWeight(int side)=>side>0 || (style!=0 && style!=5)?weight:0;
 
             public Quaternion Shoulder(int side)
             {
-                float lift=dancing?(side>0?128:-115)+beat*23:129+beat*7;
-                return Quaternion.Euler(dancing?0:38,0,lift);
+                switch(style)
+                {
+                    case 1:return Quaternion.Euler(-64,0,side*14);
+                    case 2:return Quaternion.Euler(0,0,(side>0?128:-115)+beat*23);
+                    case 3:return Quaternion.Euler(-83,0,side*(6+10*beat));
+                    case 4:return Quaternion.Euler(0,0,side*(143+10*pulse));
+                    case 5:return Quaternion.Euler(-129,0,-14);
+                    case 6:return side>0?Quaternion.Euler(16,0,118):Quaternion.Euler(-122,0,16);
+                    case 7:return Quaternion.Euler(0,0,side*(88+7*beat));
+                    default:return Quaternion.Euler(38,0,129+beat*7);
+                }
             }
 
             public Quaternion Wrist(int side)
             {
-                if(dancing)return RestWrist(side);
-                var palm=Quaternion.AngleAxis(-beat*26,Vector3.forward)*Quaternion.Euler(-64,0,0);
+                Quaternion palm;
+                switch(style)
+                {
+                    case 0:palm=Quaternion.AngleAxis(-beat*26,Vector3.forward)*Quaternion.Euler(-64,0,0);break;
+                    case 1:palm=Quaternion.Euler(48,side*7,0);break;
+                    case 3:palm=Quaternion.Euler(-19,-side*(48-25*beat),-side*90);break;
+                    case 5:palm=Quaternion.Euler(-43,-26,15);break;
+                    case 6:palm=side>0?Quaternion.Euler(-26,90,0):Quaternion.Euler(-24,43,-30);break;
+                    case 7:palm=Quaternion.Euler(0,side*90,0);break;
+                    default:return RestWrist(side);
+                }
                 return Quaternion.Inverse(Shoulder(side))*palm;
             }
         }
@@ -293,8 +320,8 @@ namespace Luna
                     var shoulder=i==0?leftArms[seat]:arms[seat];
                     var lift=pose.Shoulder(side);
                     var wrist=pose.Wrist(side);
-                    var facing=Quaternion.Euler(0,yaw+pose.turn,0);
-                    var feet=District+new Vector3(Me.x,Me.height,Me.z);
+                    var facing=pose.Facing(yaw);
+                    var feet=District+new Vector3(Me.x,Me.height,Me.z)+pose.Offset();
                     var raised=feet+facing*(shoulder.localPosition+lift*WristOffset(wrist));
                     glove.position=Vector3.Lerp(glove.position,raised,amount);
                     glove.rotation=Quaternion.Slerp(glove.rotation,facing*lift*wrist,amount);
