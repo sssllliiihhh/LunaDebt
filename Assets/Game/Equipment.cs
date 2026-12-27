@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Luna
 {
@@ -7,22 +7,30 @@ namespace Luna
         public const int Relief=8, Beacon=9, Tonic=10, Camera=11, Concert=12, Dividend=13,
             GamblePrize=14, GoldChip=15, Overclock=16, Mystery=17, Amplifier=18;
 
-        static readonly int[] WardrobeCost={2,3,4};
-        public const int WardrobePieces=21;
-        public static int ClothingPrice(int piece)=>WardrobeCost[piece%3];
+        // Keep the original 21 purchase bits, seven pairs of style bits and dye at bits 14–16.
+        // Each category gets a third style bit above the dye for the new cuts.
+        public const int WardrobePieces=30, SuitCategory=5, CompactHair=WardrobePieces+7;
+        public static int ClothingCategory(int piece)=>piece<21?piece/3:piece<28?piece-21:SuitCategory;
+        public static int ClothingStyle(int piece)=>piece<21?piece%3+1:piece<28?4:piece-23;
+        public static int ClothingId(int category,int style)=>style<=3?category*3+style-1:style==4?21+category:23+style;
+        public static int ClothingPrice(int piece)=>Math.Min(4,ClothingStyle(piece)+1);
+        public static int StyleMask(int category)=>(3<<(category*2))|(1<<(17+category));
+        public static int WornStyle(int outfit,int category)=>
+            ((outfit>>(category*2))&3)|(((outfit>>(17+category))&1)<<2);
+
         public static int TryOn(int outfit,int piece)
         {
             if(piece<0 || piece>=WardrobePieces)return outfit;
-            int shift=2*(piece/3);
-            return (outfit&~(3<<shift)) | ((piece%3+1)<<shift);
+            int cat=ClothingCategory(piece),style=ClothingStyle(piece);
+            return (outfit&~StyleMask(cat))|((style&3)<<(cat*2))|((style>>2)<<(17+cat));
         }
         public static bool OutfitVisible(int outfit,int dye,int part)
         {
-            bool hat=(outfit&3)!=0;
-            if(part>=28)return hat && ((outfit>>2)&3)==part-27;
-            if(part>=21)return dye==part-20;
-            if(part>=3 && part<6 && hat)return false;
-            return ((outfit>>(2*(part/3)))&3)==part%3+1;
+            bool hat=WornStyle(outfit,0)!=0;
+            if(part>=CompactHair)return hat && WornStyle(outfit,1)==part-CompactHair+1;
+            if(part>=WardrobePieces)return dye==part-WardrobePieces+1;
+            int cat=ClothingCategory(part);
+            return !(cat==1 && hat) && WornStyle(outfit,cat)==ClothingStyle(part);
         }
         public bool CanDress(Guest g)=>phase==1 && route==Stop.Home && !g.seated && AtShop(g);
 
@@ -40,9 +48,10 @@ namespace Luna
             g.styleLoaded=true;
             for(int cat=0;cat<7;cat++)
             {
-                int style=(selected>>(cat*2))&3;
-                if(style>0 && (g.clothesOwned&(1<<(cat*3+style-1)))!=0)
-                    g.outfit|=style<<(cat*2);
+                int style=WornStyle(selected,cat);
+                if(style==0 || style>(cat==SuitCategory?6:4))continue;
+                int piece=ClothingId(cat,style);
+                if((g.clothesOwned&(1<<piece))!=0)g.outfit=TryOn(g.outfit,piece);
             }
             g.dye=(selected>>14)&7;
         }
@@ -57,9 +66,8 @@ namespace Luna
                 tickets-=price;
                 g.clothesOwned|=bit;
             }
-            int shift=(piece/3)*2,style=piece%3+1;
-            int current=(g.outfit>>shift)&3;
-            g.outfit=current==style?g.outfit&~(3<<shift):TryOn(g.outfit,piece);
+            int cat=ClothingCategory(piece);
+            g.outfit=WornStyle(g.outfit,cat)==ClothingStyle(piece)?g.outfit&~StyleMask(cat):TryOn(g.outfit,piece);
         }
 
         static bool Nearby(Guest a,Guest b)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Luna;
 
 class Check
@@ -332,14 +332,39 @@ class Check
         var appearance=dressed.outfit;
         int fitting=Orbit.TryOn(appearance,0);
         Is(fitting==1 && dressed.outfit==appearance && styleRoom.tickets==3 && dressed.clothesOwned==2);
-        for(int hat=0;hat<3;hat++)
-            for(int hair=3;hair<6;hair++)
+        for(int hatStyle=1;hatStyle<=4;hatStyle++)
+            for(int hairStyle=1;hairStyle<=4;hairStyle++)
             {
+                int hat=Orbit.ClothingId(0,hatStyle),hair=Orbit.ClothingId(1,hairStyle);
                 int combined=Orbit.TryOn(Orbit.TryOn(0,hair),hat);
                 Is(Orbit.OutfitVisible(combined,0,hat) && !Orbit.OutfitVisible(combined,0,hair));
-                Is(Orbit.OutfitVisible(combined,0,25+hair));
+                Is(Orbit.OutfitVisible(combined,0,Orbit.CompactHair+hairStyle-1));
                 Is(Orbit.OutfitVisible(Orbit.TryOn(0,hair),0,hair));
             }
+        var boutique=new Orbit(8);boutique.Add();boutique.Start(0,true);
+        var shopper=boutique.team[0];shopper.x=Orbit.ShopX;shopper.z=Orbit.ShopZ;
+        boutique.Action(0,200,0);boutique.Action(0,201,0);
+        boutique.tickets=150;
+        for(int piece=0;piece<Orbit.WardrobePieces;piece++)
+        {
+            int category=Orbit.ClothingCategory(piece),style=Orbit.ClothingStyle(piece);
+            Is(Orbit.ClothingId(category,style)==piece);
+            int previous=shopper.outfit,cost=Orbit.ClothingPrice(piece),allowance=boutique.tickets;
+            boutique.Action(0,140+piece,0);
+            Is(shopper.outfit==Orbit.TryOn(previous,piece) && boutique.tickets==allowance-cost);
+            boutique.Action(0,140+piece,0);
+            Is(Orbit.WornStyle(shopper.outfit,category)==0);
+            boutique.Action(0,140+piece,0);
+            Is(Orbit.WornStyle(shopper.outfit,category)==style && boutique.tickets==allowance-cost);
+        }
+        boutique.Action(0,177,0);
+        var saved=Orbit.Read(boutique.Pack()).team[0];
+        Is(saved.clothesOwned==(1<<30)-1 && saved.dye==7 && saved.outfit==shopper.outfit);
+        var reload=new Orbit(9);reload.Add();reload.Add();
+        reload.Action(0,200,saved.clothesOwned);reload.Action(0,201,saved.outfit|(saved.dye<<14));
+        reload.Action(1,200,0);reload.Action(1,201,saved.outfit|(saved.dye<<14));
+        Is(reload.team[0].outfit==shopper.outfit && reload.team[0].dye==7 && reload.team[1].outfit==0);
+        Console.WriteLine("PASS 30 garments, mixed styles, hat fit, dye, network snapshot and profile restore");
         Is(!styleRoom.AtShopCounter(dressed));
         dressed.x=Orbit.ShopX+1.6f;dressed.z=-2.6f;
         Is(styleRoom.AtShopCounter(dressed));
