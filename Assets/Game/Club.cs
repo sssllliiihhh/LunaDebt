@@ -111,6 +111,7 @@ namespace Luna
             h.Box(Hall.P(-.345f, .62f, 0), .17f, .16f, .21f, Hall.Gold);
             actors[id] = MeshObject(calls[id], h);
             BuildMouth(id);
+            BuildWardrobe(id);
             var arm = new Hall();
             arm.Box(Hall.P(0, -.22f, 0), .15f, .44f, .19f, color);
             arm.Box(Hall.P(0, -.48f, 0), .17f, .16f, .21f, Hall.Gold);
@@ -317,6 +318,9 @@ namespace Luna
 
         void OnDestroy()
         {
+            if(fittingCamera!=null)Destroy(fittingCamera.gameObject);
+            if(fittingModel!=null)Destroy(fittingModel.gameObject);
+            if(fittingImage!=null)Destroy(fittingImage);
             Font.textureRebuilt -= RefreshAtlas;
             if (lettering != null) Destroy(lettering);
             Mute();
@@ -437,6 +441,7 @@ namespace Luna
             if (Input.GetKeyDown(KeyCode.F9))
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "Luna-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"));
             Network();
+            SyncWardrobe();
             hands.gameObject.SetActive(!menu && game.phase==1);
             AnimateSpeech();
             if(game.phase!=4 && roof!=null && roof.gameObject.activeSelf)
@@ -593,6 +598,7 @@ namespace Luna
             eye = Vector3.Lerp(eye, destination, close ? glide : blend);
             cam.transform.position = eye;
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, glide);
+            if(focus.tonicBuff>0 && !close)rot*=Quaternion.Euler(.35f*Mathf.Sin(Time.time*2),0,.8f*Mathf.Cos(Time.time*2));
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, rot, close ? glide : blend);
             SetControls(near, close && watch < 0);
             UpdatePads(near,close && watch<0);
@@ -619,6 +625,7 @@ namespace Luna
 
                 if (!visible)
                     continue;
+                DressGuest(i,g);
                 Vector3 target = District+new Vector3(g.x,g.height,g.z);
                 if((target-a.position).sqrMagnitude>64)a.position=target;
                 float speed = Mathf.Clamp01((target - a.position).magnitude * 6);

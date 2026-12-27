@@ -202,17 +202,26 @@ namespace Luna
             if(game.rewindNotice>0)Text(mid-158,105,316,34,"ОТМОТКА   +60 С   •   БАНК "+game.bank,16,teal);
             if(Inside && watch<0)
             {
+                const int pageSize=3;
                 float gy=143;
-                for(int item=0;item<8;item++)
+                int bagMask=Me.inventory|Me.perks|(game.shields>0?1:0);
+                int pages=Mathf.Max(1,(Orbit.CountBits(bagMask)+pageSize-1)/pageSize);
+                bagPage=Mathf.Clamp(bagPage,0,pages-1);
+                if(pages>1 && Btn(width-173,113,159,"СУМКА  "+(bagPage+1)+"/"+pages,tile,28))bagPage=(bagPage+1)%pages;
+                int seenItems=0;
+                for(int item=0;item<Orbit.Goods.Length;item++)
                 {
                     bool ready=Me.Packed(item);
                     if(!ready && !(item==0?game.shields>0:Me.Owns(item)))continue;
+                    int row=seenItems++;
+                    if(row<bagPage*pageSize || row>=(bagPage+1)*pageSize)continue;
                     bool wait=item==Orbit.Rewind && game.rewindWait>0;
                     float gx=width-173;
                     Rounded(gx,gy,159,43,9,ready&&!wait?0x62432c:navy);
                     GUI.DrawTexture(new Rect(gx+5,gy+4,35,35),Badge(item));
                     Text(gx+41,gy+1,115,20,Orbit.Goods[item],12,cream);
-                    string state=wait?"Через "+game.rewindWait+" с":ready?"ПРИМЕНИТЬ":item==Orbit.Series?Me.wins+" / 3":"АКТИВНО";
+                    float remaining=item==Orbit.Beacon?Me.beaconBuff:item==Orbit.Tonic?Me.tonicBuff:item==Orbit.Concert?Me.concertBuff:0;
+                    string state=wait?"Через "+game.rewindWait+" с":ready?"ПРИМЕНИТЬ":remaining>0?Mathf.CeilToInt(remaining)+" с":item==Orbit.Series?Me.wins+" / 3":"АКТИВНО";
                     Text(gx+41,gy+20,115,20,state,12,ready?gold:teal);
                     if(ready && !wait && GUI.Button(new Rect(gx,gy,159,43),"",GUIStyle.none))
                     {
@@ -273,7 +282,9 @@ namespace Luna
                     Text(mid-225,473,450,40,hint,16,gold);
                     if(game.AtShop(Me))
                     {
-                        DrawGoods(mid);
+                        if(Btn(mid-171,86,165,"ПРЕДМЕТЫ",wardrobeOpen?tile:teal,41))wardrobeOpen=false;
+                        if(Btn(mid+6,86,165,"ГАРДЕРОБ",wardrobeOpen?teal:tile,41))wardrobeOpen=true;
+                        if(wardrobeOpen)DrawWardrobe(mid);else DrawGoods(mid);
                     }
                     if(Me.seated && Btn(mid-165,409,330,"ВЫЙТИ ИЗ МАШИНЫ",tile,48))Act(85);
                     if(game.AtCar(Me) && !Me.seated && Btn(mid-182,403,364,game.route==Stop.Home?"СЕСТЬ   /   В КАЗИНО":"СЕСТЬ   /   ЗАВЕРШИТЬ ДЕНЬ",teal,55))Act(80);
@@ -329,7 +340,7 @@ namespace Luna
         float confirmEnd;
         bool mapOpen;
         // Draw each badge once at double resolution, then reuse its mipmaps in the HUD.
-        readonly Texture2D[] badges=new Texture2D[8];
+        readonly Texture2D[] badges=new Texture2D[Orbit.Goods.Length+Orbit.WardrobePieces];
         Texture2D Badge(int id)
         {
             if(badges[id]!=null)return badges[id];
@@ -421,6 +432,37 @@ namespace Luna
                 Line(31,102,97,102,9,light);
                 Dot(13,30,7,light);Dot(64,14,7,light);Dot(115,30,7,light);
             }
+            if(id>=Orbit.Goods.Length)
+            {
+                int piece=id-Orbit.Goods.Length,kind=piece/3,tone=StyleColors[piece%3];
+                switch(kind)
+                {
+                    case 0: Poly(tone,29,76,34,45,49,39,80,39,95,47,100,76);Line(20,79,107,79,9,light);break;
+                    case 1: for(int i=0;i<5;i++)Dot(32+i*16,63-Mathf.Abs(2-i)*5,18,tone);Line(35,78,93,78,12,tone);break;
+                    case 2: Poly(tone,19,58,41,64,58,54,64,63,71,54,87,64,109,58,100,81,79,84,64,73,48,84,28,81);break;
+                    case 3: Poly(tone,30,43,47,56,81,56,98,43,91,91,64,108,37,91);break;
+                    case 4: Line(37,37,65,78,10,tone);Line(91,37,65,78,10,tone);Coin(64,87,19);break;
+                    case 5: Poly(tone,31,37,51,29,64,48,77,29,97,37,93,100,35,100);Line(64,52,64,91,6,ink);break;
+                    case 6: Dot(44,62,20,tone);Dot(83,62,20,tone);Dot(44,62,14,ink);Dot(83,62,14,ink);Line(63,60,66,60,7,light);break;
+                }
+            }
+            else if(id>=Orbit.Relief)
+            {
+                switch(id)
+                {
+                    case Orbit.Relief: Coin(62,65,37);Line(42,62,57,78,9,mint);Line(57,78,84,52,9,mint);break;
+                    case Orbit.Beacon: Poly(mint,50,31,78,31,88,87,41,87);Line(30,92,98,92,10,light);Star(64,45,23,sun);break;
+                    case Orbit.Tonic: Poly(blue,34,34,94,34,83,101,45,101);Line(46,74,83,56,12,mint);Line(68,47,80,23,5,light);break;
+                    case Orbit.Camera: Poly(light,23,49,41,49,46,38,77,38,84,49,105,49,105,91,23,91);Dot(63,67,17,indigo);Dot(63,67,10,blue);break;
+                    case Orbit.Concert: Dot(75,44,25,mint);Line(59,59,32,92,16,blue);Line(64,40,80,51,5,indigo);break;
+                    case Orbit.Dividend: Poly(sun,25,46,103,46,96,84,32,84);Star(64,65,16,indigo);break;
+                    case Orbit.GamblePrize: Poly(red,34,27,95,38,84,100,24,88);Star(61,64,25,light);break;
+                    case Orbit.GoldChip: Coin(64,64,46);Line(49,64,79,64,8,ink);Line(64,49,64,79,8,ink);break;
+                    case Orbit.Overclock: Poly(sun,68,18,36,69,59,69,54,110,96,52,70,52);break;
+                    case Orbit.Mystery: Poly(blue,24,46,64,29,104,46,104,86,64,104,24,86);Line(64,33,64,100,8,sun);Line(28,51,101,51,8,light);break;
+                    case Orbit.Amplifier: Star(64,64,39,mint);Star(64,64,20,indigo);break;
+                }
+            }
             tex.SetPixels32(pixels);tex.Apply(true,true);
             return badges[id]=tex;
         }
@@ -436,11 +478,11 @@ namespace Luna
                 int item=game.Offer(i),price=Orbit.Prices[item];
                 bool owned=game.Has(item),canBuy=!owned && game.tickets>=price;
                 bool once=item==Orbit.Coin || item==Orbit.DoubleWin;
-                int accent=item<2?teal:once?gold:0xc8afff;
+                int accent=item<2 || item==Orbit.Beacon || item==Orbit.Concert?teal:once?gold:0xc8afff;
                 Rounded(x,181,180,258,11,tile);
                 Text(x,188,180,20,item<2?"КОМАНДЕ":once?"ЛИЧНО  /  1 РАЗ":"ЛИЧНО  /  ДЕНЬ",12,accent);
                 GUI.DrawTexture(new Rect(x+51,211,78,78),Badge(item));
-                Text(x,288,180,30,Orbit.Goods[item],17,accent);
+                Text(x,288,180,30,Orbit.Goods[item],Orbit.Goods[item].Length>12?14:17,accent);
                 Text(x+3,316,174,52,Orbit.Effects[item],14,cream);
                 if(canBuy)
                 {

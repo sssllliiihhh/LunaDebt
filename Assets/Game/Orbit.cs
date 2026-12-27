@@ -7,7 +7,10 @@ namespace Luna
     {
         public float x, z, yaw, gesture, wait, height, velocity;
         public bool sprinting,seated;
-        public int perks,wins,inventory;
+        public int perks,wins,inventory,lastPrize,winChain;
+        public int clothesOwned,outfit,dye;
+        public bool clothesLoaded,styleLoaded;
+        public float beaconBuff,concertBuff,tonicBuff,photoBuff;
         public bool Packed(int item)=>(inventory&(1<<item))!=0;
         public bool Owns(int item)=>(perks&(1<<item))!=0;
         public int pose, table = -1, delta, serial, stake;
@@ -172,7 +175,7 @@ namespace Luna
             }
 
             for(int i=0;i<2;i++) residents[i]=new Resident();
-            ledger=null;elapsed=0;bought=0;rewindWait=60;rewindNotice=0;
+            ledger=null;elapsed=0;bought=0;boostTable=-1;rewindWait=60;rewindNotice=0;
             shields = progress = 0;
             task=rng.Next(3);
             for (int i = 0; i < tables.Length; i++)
@@ -192,7 +195,11 @@ namespace Luna
             phase = 1;
             for (int i = 0; i < 6; i++)
                 if (team[i] != null)
-                    team[i] = new Guest(i);
+                {
+                    var previous=team[i];
+                    team[i]=new Guest(i){clothesOwned=previous.clothesOwned,outfit=previous.outfit,dye=previous.dye,
+                        clothesLoaded=previous.clothesLoaded,styleLoaded=previous.styleLoaded};
+                }
             Stage(Stop.Home);
         }
 
@@ -282,7 +289,15 @@ namespace Luna
             bank += p.gross-(p.free?p.bet:0);
             if(p.owner<6 && team[p.owner]!=null)
             {
+                var player=team[p.owner];
+                if(player.Owns(Dividend) && p.gross>p.bet && bank>opening)
+                {
+                    tickets++;
+                    player.perks&=~(1<<Dividend);
+                }
                 int gain=p.gross-p.bet;
+                if(gain>0){player.lastPrize=gain;player.winChain++;}
+                else {player.lastPrize=0;player.winChain=0;}
                 if(gain>0)streak[p.owner]+=gain;
                 else if(gain<0)streak[p.owner]=0;
                 if(gain>=100*Scale || streak[p.owner]>=150*Scale)
@@ -308,6 +323,13 @@ namespace Luna
             foreach(var g in team)if(g!=null)
             {
                 g.gesture-=dt;
+                g.photoBuff=Math.Max(0,g.photoBuff-dt);
+                g.beaconBuff=Math.Max(0,g.beaconBuff-dt);
+                g.concertBuff=Math.Max(0,g.concertBuff-dt);
+                g.tonicBuff=Math.Max(0,g.tonicBuff-dt);
+                if(g.beaconBuff==0)g.perks&=~(1<<Beacon);
+                if(g.concertBuff==0)g.perks&=~(1<<Concert);
+                if(g.tonicBuff==0)g.perks&=~(1<<Tonic);
                 if(g.height>0 || g.velocity>0)
                 {
                     g.height+=g.velocity*dt-9*dt*dt;
@@ -401,7 +423,7 @@ namespace Luna
                 int profit=gross-bet;
                 if(profit>0)
                 {
-                    if(g.Owns(Profit))gross+=Math.Max(1,profit/5);
+                    gross+=BonusProfit(g,profit);
                     if(g.Owns(DoubleWin)){gross+=profit;g.perks&=~(1<<DoubleWin);}
                     if(g.Owns(Series) && ++g.wins==3){gross+=100*Scale;g.wins=0;}
                 }
@@ -412,6 +434,13 @@ namespace Luna
                     if(profit<0)
                     {
                         if(p.free)gross=bet;
+                        else if(InAura(g,Beacon))gross=bet;
+                        else if(g.Owns(Relief))
+                        {
+                            g.perks&=~(1<<Relief);
+                            if(rng.Next(2)==0)gross=bet;
+                            else if(g.Owns(Insurance))gross+=(-profit+3)/4;
+                        }
                         else if(shields>0){gross=bet;shields--;}
                         else if(g.Owns(Insurance))gross+=(-profit+3)/4;
                     }
@@ -469,7 +498,12 @@ namespace Luna
         public void Action(int id,int choice,int bet,int[] chips=null)
         {
             var g=team[id];
-            if(phase!=1 || g==null || Transit)return;
+            if(g==null)return;
+            if(choice==200){RestoreClothes(g,bet);return;}
+            if(choice==201){RestoreOutfit(g,bet);return;}
+            if(phase!=1 || Transit)return;
+            if(choice>=140 && choice<140+WardrobePieces){Wear(g,choice-140);return;}
+            if(choice>=170 && choice<178){if(CanDress(g))g.dye=choice-170;return;}
             if(choice==85 && g.seated)
             {
                 g.seated=false;
@@ -502,7 +536,7 @@ namespace Luna
             if(seconds<=0)return;
             if(choice>=70 && choice<=75){Ride(id,choice-69);return;}
             if(route!=Stop.Casino)return;
-            if(choice>=110 && choice<118){Activate(g,choice-110);return;}
+            if(choice>=110 && choice<110+Goods.Length){Activate(g,choice-110);return;}
             if(choice==84)
             {
                 if(id==Leader && AtElevator(g) && !InPlay)Stage(Stop.Descent);
@@ -600,9 +634,9 @@ namespace Luna
             };
             tables[t] = play;
             g.table = t;
-            play.free=g.Owns(Coin) && bet<=FreeLimit;
-            if(play.free)g.perks&=~(1<<Coin);
-            else bank-=bet;
+            if(g.Owns(GoldChip)){play.free=true;g.perks&=~(1<<GoldChip);}
+            else if(g.Owns(Coin) && bet<=FreeLimit){play.free=true;g.perks&=~(1<<Coin);}
+            if(!play.free)bank-=bet;
             g.stake = bet;
             if(kind==3 && choice==4)
             {
@@ -800,6 +834,8 @@ namespace Luna
                     w.Write(g.delta);
                     w.Write(g.serial);
                     w.Write(g.stake);w.Write(g.perks);w.Write(g.inventory);w.Write(g.wins);
+                    w.Write(g.clothesLoaded);w.Write(g.styleLoaded);w.Write(g.clothesOwned);w.Write(g.outfit);w.Write(g.dye);
+                    w.Write(g.lastPrize);w.Write(g.winChain);w.Write(g.beaconBuff);w.Write(g.concertBuff);w.Write(g.tonicBuff);w.Write(g.photoBuff);
                     w.Write(g.result);
                     w.Write(g.cards);
                     w.Write(g.dealer);
@@ -874,6 +910,8 @@ namespace Luna
                             delta = r.ReadInt32(),
                             serial = r.ReadInt32(),
                             stake = r.ReadInt32(),perks=r.ReadInt32(),inventory=r.ReadInt32(),wins=r.ReadInt32(),
+                            clothesLoaded=r.ReadBoolean(),styleLoaded=r.ReadBoolean(),clothesOwned=r.ReadInt32(),outfit=r.ReadInt32(),dye=r.ReadInt32(),
+                            lastPrize=r.ReadInt32(),winChain=r.ReadInt32(),beaconBuff=r.ReadSingle(),concertBuff=r.ReadSingle(),tonicBuff=r.ReadSingle(),photoBuff=r.ReadSingle(),
                             result = r.ReadString(),
                             cards = r.ReadString(),
                             dealer = r.ReadString(),

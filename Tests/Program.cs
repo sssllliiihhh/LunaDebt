@@ -231,7 +231,7 @@ class Check
         var market=new Orbit(88);market.Add();market.Start(0,true);
         var buyer=market.team[0];buyer.x=-3;buyer.z=-2;
         int offered=0;
-        for(int day=1;day<=8;day++)
+        for(int day=1;day<=Orbit.Goods.Length;day++)
         {
             market.round=day;market.bought=0;market.tickets=10;
             for(int slot=0;slot<3;slot++)
@@ -242,7 +242,7 @@ class Check
                 Is(market.tickets==oldTickets-Orbit.Prices[item] && Orbit.Read(market.Pack()).Has(item));
             }
         }
-        Is(offered==255);
+        Is(offered==(1<<Orbit.Goods.Length)-1);
         market.round=1;market.bought=0;market.beacon=0;Enter(market);
         buyer.x=-6;buyer.z=-8.5f;
         int startingBank=market.bank;
@@ -324,6 +324,30 @@ class Check
         for(int id=0;id<6;id++)expectedBank+=arcade.tables[42+id].gross;
         Is(!arcade.InPlay && arcade.bank==expectedBank);
         Console.WriteLine("PASS six simultaneous cabinets, private thresholds, cashout and shared settlement");
+        var styleRoom=new Orbit(42);styleRoom.Add();styleRoom.Add();styleRoom.Start(0);
+        var dressed=styleRoom.team[0];
+        dressed.x=-3;dressed.z=-2;
+        styleRoom.Action(0,200,2);styleRoom.Action(0,201,2);
+        Is(dressed.outfit==2 && dressed.clothesOwned==2);
+        styleRoom.Action(0,140,0);Is(styleRoom.tickets==1 && dressed.outfit==1 && dressed.clothesOwned==3);
+        styleRoom.Action(0,140,0);Is(styleRoom.tickets==1 && dressed.outfit==0);
+        styleRoom.Action(0,141,0);styleRoom.Action(0,177,0);
+        var styleSnapshot=Orbit.Read(styleRoom.Pack()).team[0];
+        Is(styleSnapshot.dye==7 && styleSnapshot.outfit==2 && styleSnapshot.styleLoaded);
+        Enter(styleRoom);dressed.x=0;dressed.z=-6;
+        var ally=styleRoom.team[1];ally.x=1;ally.z=-6;ally.winChain=2;
+        dressed.inventory=(1<<Orbit.Camera)|(1<<Orbit.Beacon)|(1<<Orbit.Overclock)|(1<<Orbit.GoldChip)|(1<<Orbit.Mystery);
+        styleRoom.Action(0,121,0);Is(ally.photoBuff==24 && !dressed.Packed(Orbit.Camera));
+        styleRoom.Action(0,119,0);Is(dressed.beaconBuff==18);
+        int normalMax=styleRoom.MaxBet(0);
+        styleRoom.Action(0,126,0);Is(styleRoom.MaxBet(0)==normalMax*2);
+        styleRoom.Action(0,125,0);styleRoom.bank=0;
+        styleRoom.Action(0,0,normalMax*2);Is(styleRoom.tables[0].free && styleRoom.bank==0);
+        styleRoom.Action(0,127,0);Is(!dressed.Packed(Orbit.Mystery) && Orbit.CountBits(dressed.inventory)==1);
+        styleRoom.Tick(25);Is(!dressed.Owns(Orbit.Beacon) && ally.photoBuff==0);
+        styleRoom.phase=2;styleRoom.Start(0);
+        Is(styleRoom.team[0].outfit==2 && styleRoom.team[0].dye==7 && styleRoom.team[0].inventory==0);
+        Console.WriteLine("PASS wardrobe purchases, snapshots, outfit persistence, photo, aura, mystery and free boosted stake");
         var batch=new Orbit(212);batch.Add();batch.Add();batch.Start(0);Enter(batch);
         for(int i=0;i<2;i++){batch.team[i].x=Orbit.X[42];batch.team[i].z=Orbit.Z[42]-2;}
         batch.bank=10000;

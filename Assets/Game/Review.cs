@@ -109,6 +109,9 @@ namespace Luna
             pitch=5;
             Me.x=-3;Me.z=-2;yaw=-90;
             yield return SaveFrame("Shop");
+            wardrobeOpen=true;
+            yield return SaveFrame("Wardrobe");
+            wardrobeOpen=false;
             game.tickets=5;
             Act(100);Act(101);Act(102);
             if(Me.inventory!=7 || Me.perks!=0 || game.shields!=0)throw new System.Exception("Inventory activation");
