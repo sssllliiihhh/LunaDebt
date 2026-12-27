@@ -25,7 +25,12 @@ namespace Luna
             }
             mouths[id]=MeshObject("Speech",h,actors[id]);
             var line=new Hall();
-            line.Box(Hall.P(0,0,0),.176f,.016f,.005f,Hall.Ice);
+            for(int k=0;k<10;k++)
+            {
+                System.Numerics.Vector3 Smile(float t,float y)=>Hall.P(.091f*t,.022f*t*t+y,0);
+                float a=k*.2f-1,b=a+.2f;
+                line.Quad(Smile(a,-.008f),Smile(a,.008f),Smile(b,.008f),Smile(b,-.008f),Hall.Ice);
+            }
             resting[id]=MeshObject("Resting lips",line,actors[id]);
             resting[id].localPosition=new Vector3(0,1.361f,.368f);
             PoseMouth(id,0);

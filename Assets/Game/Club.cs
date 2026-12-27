@@ -59,8 +59,11 @@ namespace Luna
         static Color32 Tone(int c) => new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255);
         Transform MeshObject(string label, Hall h, Transform parent = null)
         {
-            var obj = new GameObject(label);
-            obj.transform.SetParent(parent, false);
+            return MeshObject(label, MakeMesh(h), parent);
+        }
+
+        static Mesh MakeMesh(Hall h)
+        {
             var mesh = new Mesh();
             int n = h.faces.Count * 3;
             if (n > 65535)
@@ -85,48 +88,16 @@ namespace Luna
             mesh.colors32 = tint;
             mesh.triangles = idx;
             mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        Transform MeshObject(string label, Mesh mesh, Transform parent)
+        {
+            var obj = new GameObject(label);
+            obj.transform.SetParent(parent, false);
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
             obj.AddComponent<MeshRenderer>().sharedMaterial = velvet;
             return obj.transform;
-        }
-
-        void BuildGuest(int id)
-        {
-            int color = colors[id];
-            var h = new Hall();
-            h.Ring(V.UnitY * .05f, .38f, 0, 0, Hall.Ink, 16);
-            h.Ring(V.UnitY * .49f, .26f, 0, .6f, color, 12);
-            h.Ring(V.UnitY * .71f, .275f, 0, .09f, Hall.Dark, 12);
-            h.Ring(V.UnitY * 1.09f, .31f, 0, .08f, Hall.Gold, 16);
-            h.Box(Hall.P(0, 1.45f, 0), .74f, .57f, .62f, color);
-            h.Box(Hall.P(0, 1.445f, .32f), .67f, .405f, .08f, Hall.Ink);
-            for (int k = -1; k <= 1; k += 2)
-            {
-                h.Box(Hall.P(k * .145f, 1.505f, .37f), .062f, .135f, .025f, Hall.Ice);
-                h.Box(Hall.P(k * .27f, 1.687f, 0), .13f, .143f, .17f, Hall.Gold);
-                h.Box(Hall.P(k * .39f, 1.46f, 0), .075f, .28f, .27f, Hall.Dark);
-            }
-
-            h.Box(Hall.P(-.345f, .87f, 0), .14f, .45f, .19f, color);
-            h.Box(Hall.P(-.345f, .62f, 0), .17f, .16f, .21f, Hall.Gold);
-            actors[id] = MeshObject(calls[id], h);
-            BuildMouth(id);
-            BuildWardrobe(id);
-            var arm = new Hall();
-            arm.Box(Hall.P(0, -.22f, 0), .15f, .44f, .19f, color);
-            arm.Box(Hall.P(0, -.48f, 0), .17f, .16f, .21f, Hall.Gold);
-            arms[id] = MeshObject("Wave", arm, actors[id]);
-            arms[id].localPosition = new Vector3(.35f, 1.1f, 0);
-            for (int i = 0; i < 2; i++)
-            {
-                var foot = new Hall();
-                foot.Box(Hall.P(0, -.24f, 0), .17f, .48f, .2f, Hall.Dark);
-                foot.Box(Hall.P(0, -.43f, .045f), .2f, .16f, .3f, color);
-                boots[id * 2 + i] = MeshObject("Boot", foot, actors[id]);
-                boots[id * 2 + i].localPosition = new Vector3(i * .27f - .135f, .53f, 0);
-            }
-
-            actors[id].gameObject.SetActive(false);
         }
 
         void Start()
@@ -184,13 +155,13 @@ namespace Luna
             Sign("Л И Ф Т",0,-19.6f,180,3.62f);
             BuildRegister();
             BuildCrowd();
+            BuildHands();
             marquee.GetComponent<MeshRenderer>().sharedMaterial=lettering;
             for (int i = 0; i < 6; i++)
                 BuildGuest(i);
             SetupShow();
             BuildArcade();
             BuildPads();
-            BuildHands();
             BuildJourney();
             BuildSpecials();
             GroupStations();
@@ -678,7 +649,8 @@ namespace Luna
                 target.y += Mathf.Abs(step) * .06f;
                 a.position = Vector3.Lerp(a.position, target, blend);
                 a.rotation = Quaternion.Slerp(a.rotation, Quaternion.Euler(0, g.yaw + (emote && g.pose == 2 ? g.gesture * 360 : 0), 0), blend);
-                arms[i].localRotation = Quaternion.Euler(step * 28, 0, emote ? 140 + beat * 35 : 8);
+                arms[i].localRotation = Quaternion.Euler(step * 28, 0, emote ? 128 + beat * 23 : 9);
+                leftArms[i].localRotation = Quaternion.Euler(-step * 28, 0, emote && g.pose==2 ? -115 + beat * 23 : -9);
                 for (int k = 0; k < 2; k++)
                     boots[i * 2 + k].localRotation = Quaternion.Euler(step * (k == 0 ? 31 : -31), 0, 0);
             }

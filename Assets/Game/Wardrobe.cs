@@ -8,13 +8,17 @@ namespace Luna
     {
         static readonly string[] ClothingKinds={"Шляпы","Причёски","Усы","Бороды","На шею","Костюмы","На лицо"};
         static readonly string[][] ClothingNames={
-            new[]{"Кепка","Котелок","Корона"},new[]{"Гребень","Волна","Кудри"},
-            new[]{"Щётка","Подкова","Завитки"},new[]{"Клин","Бакенбарды","Пышная"},
-            new[]{"Галстук","Шарф","Медальон"},new[]{"Жилет","Мундир","Пиджак"},
-            new[]{"Очки","Монокль","Маска"}};
+            new[]{"Кепка","Котелок","Корона","Берет"},new[]{"Гребень","Волна","Кудри","Каре"},
+            new[]{"Щётка","Подкова","Завитки","Карандаш"},new[]{"Клин","Бакенбарды","Пышная","Эспаньолка"},
+            new[]{"Галстук","Шарф","Медальон","Бабочка"},new[]{"Жилет","Мундир","Пиджак","Тренч","Бомбер","Смокинг"},
+            new[]{"Очки","Монокль","Маска","Авиаторы"}};
         static readonly int[] Dye={0,0x68bca9,0xca725a,0x898bda,0xdba743,0x70a1d3,0x8cbb61,0xc993b1};
-        static readonly int[] StyleColors={0x72c6c1,0xd48d6c,0xd7b362};
-        const int OutfitMeshes=31;
+        static readonly int[] StyleColors={0x72c6c1,0xd48d6c,0xd7b362,0xad65a5,0x605db1,0xf7edd7};
+        const int HouseJacket=Orbit.CompactHair+4, HouseShell=HouseJacket+1, OutfitMeshes=HouseShell+1;
+        int PreviewLook=>(Me.outfit&~trialMask)|(trialOutfit&trialMask);
+        static string PieceName(int piece)=>ClothingNames[Orbit.ClothingCategory(piece)][Orbit.ClothingStyle(piece)-1];
+        static bool ShowPiece(int look,int dye,int n)=>n==HouseJacket?Orbit.WornStyle(look,Orbit.SuitCategory)==0:
+            n==HouseShell?dye==0:Orbit.OutfitVisible(look,dye,n);
         readonly Transform[,] outfits=new Transform[6,OutfitMeshes];
         int bagPage;
         bool shopOpen;
@@ -46,32 +50,71 @@ namespace Luna
             PlayerPrefs.Save();
         }
 
+        static void LockOfHair(Hall h,float x,float y,float z,float w,float height,float depth,float tilt,int tint)
+        {
+            float c=Mathf.Cos(tilt),s=Mathf.Sin(tilt);
+            System.Numerics.Vector3 Point(int row,int i)
+            {
+                float a=Tau*i/10,b=Tau*(row/10f-.25f);
+                float dx=w*Mathf.Cos(a)*Mathf.Cos(b),dy=height*Mathf.Sin(b);
+                return P(x+c*dx-s*dy,y+c*dy+s*dx,z+depth*Mathf.Sin(a)*Mathf.Cos(b));
+            }
+            for(int row=0;row<5;row++)
+                for(int i=0;i<10;i++)
+                    h.Quad(Point(row,i),Point(row,i+1),Point(row+1,i+1),Point(row+1,i),
+                        Shade(tint,.61f+.123f*row-.09f*Mathf.Cos(Tau*i/10)));
+        }
+
         void BuildWardrobe(int id)
         {
-            for(int category=0;category<7;category++)
-                for(int style=0;style<3;style++)
+            void AddPiece(int n,string label,Hall art)
+            {
+                var mesh=MeshObject(label,art,actors[id]);
+                outfits[id,n]=mesh;
+                mesh.gameObject.SetActive(false);
+            }
+            var shell=new Hall();
+            Shell(shell,colors[id]);
+            AddPiece(HouseShell,"Enamel",shell);
+            if(id!=0)
+            {
+                for(int n=0;n<HouseShell;n++)outfits[id,n]=Instantiate(outfits[0,n],actors[id],false);
+                return;
+            }
+            var standard=new Hall();
+            Jacket(standard,0);
+            AddPiece(HouseJacket,"House jacket",standard);
+            for(int category=0;category<ClothingKinds.Length;category++)
+                for(int style=0;style<ClothingNames[category].Length;style++)
                 {
                     var h=new Hall();
                     int color=StyleColors[style],dark=Shade(color,.57f);
                     switch(category)
                     {
                         case 0:
-                            if(style==0)
+                            if(style==3)
                             {
-                                h.Ring(U*1.783f,.334f,0,.126f,color,20);
+                                h.Ring(U*1.728f,.309f,0,.055f,Ink,24);
+                                h.Ring(P(-.045f,1.78f,0),.362f,0,.09f,color,24);
+                                h.Ring(P(-.062f,1.87f,0),.277f,0,.047f,dark,24);
+                                h.Halo(P(-.105f,1.816f,.36f),.036f,.036f,Gold,12);
+                            }
+                            else if(style==0)
+                            {
+                                h.Ring(U*1.727f,.334f,0,.182f,color,20);
                                 h.Box(P(0,1.802f,.286f),.46f,.041f,.34f,dark);
                                 h.Ring(U*1.91f,.032f,0,.014f,Gold,10);
                             }
                             else if(style==1)
                             {
-                                h.Ring(U*1.782f,.423f,0,.053f,dark,24);
+                                h.Ring(U*1.727f,.423f,0,.108f,dark,24);
                                 h.Ring(U*1.835f,.328f,0,.194f,dark,24);
                                 h.Ring(U*1.859f,.333f,.313f,.047f,color,24);
                                 h.Ring(U*2.029f,.263f,0,.044f,dark,24);
                             }
                             else
                             {
-                                h.Ring(U*1.782f,.371f,.313f,.113f,Gold,20);
+                                h.Ring(U*1.727f,.371f,.288f,.168f,Gold,20);
                                 for(int tooth=0;tooth<5;tooth++)
                                 {
                                     var radial=Dir(tooth*Tau/5);
@@ -80,32 +123,111 @@ namespace Luna
                             }
                             break;
                         case 1:
-                            for(int n=-3;n<=3;n++)
-                                h.Box(P(n*.095f,1.77f+(.08f+.03f*style)*(1-Mathf.Abs(n)/3f),.105f),
-                                    .075f,.16f+style*.033f,.39f-.037f*Mathf.Abs(n),n%2==0?dark:color);
+                            Cut(h,dark,(1.691f,.329f,.279f),(1.76f,.341f,.292f),(1.805f,.275f,.249f));
+                            if(style==3)
+                            {
+                                for(int side=-1;side<=1;side+=2)
+                                {
+                                    LockOfHair(h,.14f*side,1.762f,.071f,.219f,.105f,.26f,-side*.32f,color);
+                                    LockOfHair(h,.338f*side,1.605f,.202f,.062f,.243f,.125f,side*.064f,dark);
+                                }
+                            }
+                            else if(style==1)
+                            {
+                                for(int k=0;k<4;k++)
+                                    LockOfHair(h,-.185f+.118f*k,1.762f+.022f*k,.103f,.123f,.148f,.238f,-.68f,
+                                        Shade(color,.83f+.064f*k));
+                            }
+                            else if(style==2)
+                            {
+                                for(int k=-3;k<=3;k++)
+                                {
+                                    float peak=1-Mathf.Abs(k)/3f;
+                                    LockOfHair(h,k*.09f,1.737f+peak*.091f,.098f+peak*.032f,.109f,
+                                        .118f,.219f,.32f*k,k%2==0?color:Shade(color,.84f));
+                                }
+                            }
+                            else
+                            {
+                                for(int k=0;k<5;k++)
+                                    LockOfHair(h,0,1.863f-.026f*k,.217f-.106f*k,.094f,.169f,.103f,-.26f,
+                                        k%2==0?color:Shade(color,.85f));
+                            }
                             break;
                         case 2:
                             for(int side=-1;side<=1;side+=2)
                             {
-                                h.Box(P(side*.092f,1.439f,.397f),.162f,.041f,.029f,dark);
-                                h.Box(P(side*.166f,1.439f+style*.022f,.401f),.061f,.044f,.034f,color);
+                                if(style==3)
+                                    h.Tri(P(0,1.43f,.391f),P(side*.158f,1.402f,.391f),P(side*.023f,1.411f,.391f),Ink);
+                                else
+                                {
+                                    h.Box(P(side*.086f,1.428f,.392f),.157f,.035f,.022f,dark);
+                                    if(style==1)h.Box(P(side*.151f,1.384f,.392f),.036f,.115f,.029f,color);
+                                    if(style==2)h.Halo(P(side*.169f,1.457f,.405f),.043f,.023f,dark,14);
+                                }
                             }
                             break;
                         case 3:
-                            h.Box(P(0,1.234f,.365f),.24f+style*.15f,.149f+style*.035f,.055f,dark);
-                            h.Box(P(0,1.171f-style*.016f,.384f),.14f+style*.12f,.113f,.046f,color);
+                            if(style==3)
+                            {
+                                h.Tri(P(-.087f,1.273f,.368f),P(.087f,1.273f,.368f),P(0,1.118f,.322f),dark);
+                                h.Box(P(0,1.269f,.357f),.063f,.028f,.034f,color);
+                            }
+                            else if(style==1)
+                            {
+                                foreach(int side in new[]{-1,1})h.Box(P(.284f*side,1.35f,.325f),.073f,.224f,.104f,dark);
+                            }
+                            else
+                            {
+                                h.Box(P(0,1.218f,.328f),.24f+style*.13f,.124f,.085f,dark);
+                                h.Box(P(0,1.153f-style*.018f,.324f),.14f+style*.106f,.098f,.086f,color);
+                            }
                             break;
                         case 4:
-                            h.Ring(U*1.079f,.279f,.252f,.032f,color,16);
-                            h.Box(P(0,.992f,.277f),.074f+style*.039f,.168f,.054f,color);
-                            h.Box(P(0,.945f,.315f),.06f+style*.021f,.047f,.013f,Gold);
+                            if(style==3)
+                            {
+                                for(int side=-1;side<=1;side+=2)
+                                    h.Quad(P(0,1.087f,.236f),P(side*.117f,1.142f,.228f),
+                                        P(side*.11f,1.016f,.228f),P(0,1.063f,.236f),0xcd375a);
+                                h.Box(P(0,1.079f,.234f),.055f,.056f,.038f,Gold);
+                            }
+                            else if(style==1)
+                            {
+                                Cut(h,color,(1.062f,.205f,.2f),(1.14f,.214f,.214f),(1.186f,.182f,.194f));
+                                h.Box(P(.098f,.964f,.228f),.093f,.307f,.04f,dark);
+                                h.Box(P(.098f,.848f,.25f),.093f,.026f,.012f,Pearl);
+                            }
+                            else if(style==2)
+                            {
+                                for(int side=-1;side<=1;side+=2)
+                                    h.Quad(P(.148f*side,1.119f,.209f),P(.131f*side,1.119f,.209f),
+                                        P(0,.918f,.222f),P(0,.895f,.222f),Gold);
+                                h.Halo(P(0,.897f,.225f),.057f,.057f,Gold,18);
+                                h.Halo(P(0,.897f,.228f),.036f,.036f,Ink,18);
+                            }
+                            else
+                            {
+                                h.Box(P(0,1.076f,.212f),.062f,.046f,.025f,dark);
+                                h.Quad(P(-.018f,1.057f,.216f),P(.018f,1.057f,.216f),P(.043f,.875f,.216f),P(-.043f,.875f,.216f),color);
+                                h.Tri(P(-.043f,.875f,.216f),P(.043f,.875f,.216f),P(0,.831f,.216f),dark);
+                            }
                             break;
                         case 5:
-                            h.Ring(U*.67f,.268f,.247f,.387f,dark,12);
-                            for(int n=0;n<4;n++)h.Box(P(0,.747f+n*.083f,.276f),.031f,.031f,.027f,Gold);
-                            h.Box(P(-.126f,.989f,.249f),.107f,.05f,.049f,color);
+                            Jacket(h,style+1);
                             break;
                         case 6:
+                            if(style==3)
+                            {
+                                for(int side=-1;side<=1;side+=2)
+                                {
+                                    float x=side*.135f;
+                                    h.Halo(P(x,1.507f,.397f),.109f,.109f,Gold,20);
+                                    h.Halo(P(x,1.507f,.403f),.094f,.094f,0x253352,20);
+                                    h.Quad(P(x-.08f,1.506f,.407f),P(x-.044f,1.568f,.407f),P(x+.063f,1.568f,.407f),P(x+.018f,1.506f,.407f),0x559299);
+                                }
+                                h.Box(P(0,1.549f,.397f),.118f,.016f,.011f,Gold);
+                                break;
+                            }
                             if(style==2)h.Box(P(0,1.528f,.405f),.44f,.139f,.037f,dark);
                             else
                             {
@@ -113,38 +235,31 @@ namespace Luna
                                     if(style==0 || side==1)
                                     {
                                         h.Halo(P(side*.146f,1.515f,.404f),.115f,.034f,Gold,18);
-                                        h.Halo(P(side*.146f,1.515f,.397f),.091f,.091f,dark,18);
+                                        if(style==0)h.Halo(P(side*.146f,1.515f,.397f),.091f,.091f,dark,18);
                                     }
                                 if(style==0)h.Box(P(0,1.522f,.405f),.116f,.032f,.04f,Gold);
                             }
                             break;
                     }
-                    var mesh=MeshObject(ClothingNames[category][style],h,actors[id]);
-                    outfits[id,category*3+style]=mesh;
-                    mesh.gameObject.SetActive(false);
+                    AddPiece(Orbit.ClothingId(category,style+1),ClothingNames[category][style],h);
                 }
-            for(int style=0;style<3;style++)
+            for(int style=0;style<4;style++)
             {
                 var hair=new Hall();
                 int color=StyleColors[style];
                 // The ends remain visible below the hat while the crown stays inside it.
-                hair.Box(P(0,1.745f,-.186f),.51f,.07f,.26f,Shade(color,.62f));
+                hair.Box(P(0,1.699f,-.186f),.51f,.07f,.26f,Shade(color,.62f));
                 for(int side=-1;side<=1;side+=2)
                     for(int n=0;n<=style;n++)
-                        hair.Box(P(side*.285f,1.747f-.024f*n,-.14f+n*.058f),
+                        hair.Box(P(side*.31f,1.698f-.024f*n,-.14f+n*.058f),
                             .075f,.051f,.21f-n*.027f,n%2==0?color:Shade(color,.63f));
-                var trim=MeshObject("Hair under hat",hair,actors[id]);
-                outfits[id,28+style]=trim;
-                trim.gameObject.SetActive(false);
+                AddPiece(Orbit.CompactHair+style,"Hair under hat",hair);
             }
             for(int i=1;i<Dye.Length;i++)
             {
                 var h=new Hall();
-                h.Box(P(0,1.45f,-.017f),.753f,.582f,.597f,Dye[i]);
-                h.Ring(U*.517f,.263f,.248f,.54f,Dye[i],12);
-                var mesh=MeshObject("Tint",h,actors[id]);
-                outfits[id,20+i]=mesh;
-                mesh.gameObject.SetActive(false);
+                Shell(h,Dye[i]);
+                AddPiece(Orbit.WardrobePieces+i-1,"Enamel tint",h);
             }
         }
 
@@ -158,9 +273,10 @@ namespace Luna
 
         void DressGuest(int id,Guest g)
         {
+            DressArms(id,Orbit.WornStyle(g.outfit,Orbit.SuitCategory));
             for(int n=0;n<OutfitMeshes;n++)
             {
-                bool on=Orbit.OutfitVisible(g.outfit,g.dye,n);
+                bool on=ShowPiece(g.outfit,g.dye,n);
                 var piece=outfits[id,n];
                 if(piece.gameObject.activeSelf!=on)piece.gameObject.SetActive(on);
             }

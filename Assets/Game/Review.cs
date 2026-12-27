@@ -14,6 +14,11 @@ namespace Luna
                 return;
             UnityEditor.SessionState.EraseBool("Luna.Capture");
 #else
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-lunaWardrobe")>=0)
+            {
+                StartCoroutine(CaptureWardrobe());
+                return;
+            }
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-lunaCapture") < 0) return;
 #endif
             StartCoroutine(Review());
@@ -39,7 +44,29 @@ namespace Luna
         {
             yield return new WaitForSecondsRealtime(delay);
             yield return new WaitForEndOfFrame();
-            var texture = ScreenCapture.CaptureScreenshotAsTexture();
+            Texture2D texture;
+            if(offscreenWardrobe)
+            {
+                // With a hidden Windows player there may be no back buffer to read.
+                var target=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
+                var previous=RenderTexture.active;
+                try
+                {
+                    cam.targetTexture=target;
+                    cam.Render();
+                    RenderTexture.active=target;
+                    texture=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+                    texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                    texture.Apply();
+                }
+                finally
+                {
+                    cam.targetTexture=null;
+                    RenderTexture.active=previous;
+                    RenderTexture.ReleaseTemporary(target);
+                }
+            }
+            else texture=ScreenCapture.CaptureScreenshotAsTexture();
             if (texture == null)
                 throw new System.Exception("Screenshot unavailable");
             var pixels=texture.GetPixels32();
@@ -52,6 +79,83 @@ namespace Luna
             File.WriteAllBytes(Path.Combine(path, file + ".png"), texture.EncodeToPNG());
             try { inspect?.Invoke(texture); }
             finally { Destroy(texture); }
+        }
+
+        bool offscreenWardrobe;
+        IEnumerator CaptureWardrobe()
+        {
+            yield return null;
+            seat=game.Add();
+            menu=false;
+            Begin();
+            yield return null;
+            offscreenWardrobe=true;
+            yield return WardrobeReview();
+            Debug.Log("Wardrobe capture complete");
+            Application.Quit();
+        }
+
+        IEnumerator WardrobeReview()
+        {
+            Me.x=Orbit.ShopX;Me.z=-2.35f;yaw=180;pitch=5;
+            TryClothing(1);
+            TryClothing(5);
+            Vector3[] firstHat=null,crown=null;
+            yield return SaveFrame("FittingMirror",inspect:frame=>firstHat=ReadMirrorSamples(frame));
+            TryClothing(2);
+            yield return SaveFrame("FittingMirror-Crown",inspect:frame=>crown=ReadMirrorSamples(frame));
+            int changed=0;
+            for(int i=0;i<crown.Length;i++)
+                if((crown[i]-firstHat[i]).sqrMagnitude>.014f)changed++;
+            if(changed<6)throw new System.Exception("The mirror image did not change after trying on another hat");
+            ClearFitting();
+            Me.x=Orbit.ShopX-.37f;Me.z=-1.52f;yaw=-90;pitch=5;
+            yield return SaveFrame("Wardrobe-Rack");
+            for(int piece=0;piece<clothingSpots.Length;piece++)
+            {
+                var from=cam.transform.position;
+                from.z=Mathf.Clamp(clothingSpots[piece].z,-3.2f,.42f);
+                var ray=new Ray(from,(clothingSpots[piece]-from).normalized);
+                if(ClothingAtRay(ray)!=piece)
+                    Debug.LogError("Display unreachable from aisle: "+PieceName(piece));
+            }
+            Me.x=Orbit.ShopX;Me.z=-3.09f;yaw=180;pitch=10;
+            TryClothing(Orbit.ClothingId(0,4));
+            TryClothing(Orbit.ClothingId(4,4));
+            for(int cut=1;cut<=6;cut++)
+            {
+                TryClothing(Orbit.ClothingId(Orbit.SuitCategory,cut));
+                yield return SaveFrame("Wardrobe-Cut-"+cut,cut==1?.75f:.28f);
+                for(int side=0;side<2;side++)
+                {
+                    if(currentCut!=cut || mirrorCuffs[side].sharedMesh!=wristFabric[side].sharedMesh ||
+                        mirrorGloves[side].GetComponent<MeshFilter>().sharedMesh!=gloves[side].GetComponent<MeshFilter>().sharedMesh)
+                        Debug.LogError("Mismatched glove or sleeve for cut "+cut);
+                    for(int j=0;j<5;j++)
+                    {
+                        var tip=tipsRig[side,j].position;
+                        tip.z=2*mirrorGlass.position.z-tip.z;
+                        var reflected=mirrorGloves[side].GetChild(digitsRig[side,j].GetSiblingIndex()).GetChild(0);
+                        if(Vector3.Distance(reflected.position,tip)>.001f)Debug.LogError("Finger out of sync "+side+"/"+j);
+                    }
+                }
+            }
+            ClearFitting();
+            yield return SaveFrame("Wardrobe-Reset");
+            Me.x=0;Me.z=-1.2f;yaw=180;pitch=12;
+            for(int i=1;i<6;i++)
+            {
+                var guest=game.team[game.Add()];
+                guest.x=(3-i)*1.07f;
+                guest.z=-4.29f;
+                guest.yaw=(i-3)*7;
+                guest.outfit=Orbit.TryOn(0,Orbit.ClothingId(Orbit.SuitCategory,i+1));
+                guest.outfit=Orbit.TryOn(guest.outfit,Orbit.ClothingId(i==3?1:0,1+(i-1)%4));
+                guest.outfit=Orbit.TryOn(guest.outfit,Orbit.ClothingId(4,i==5?4:i));
+                if(i==2 || i==4)guest.outfit=Orbit.TryOn(guest.outfit,Orbit.ClothingId(6,i));
+            }
+            yield return SaveFrame("Wardrobe-Friends",.85f);
+            for(int i=1;i<6;i++)game.Leave(i);
         }
 
         IEnumerator Review()
@@ -130,18 +234,8 @@ namespace Luna
             Interact();
             yield return SaveFrame("Shop");
             shopOpen=false;
-            Me.x=Orbit.ShopX;Me.z=-2.35f;yaw=180;pitch=5;
-            TryClothing(1);
-            TryClothing(5);
-            Vector3[] firstHat=null,crown=null;
-            yield return SaveFrame("FittingMirror",inspect:frame=>firstHat=ReadMirrorSamples(frame));
-            TryClothing(2);
-            yield return SaveFrame("FittingMirror-Crown",inspect:frame=>crown=ReadMirrorSamples(frame));
-            int changed=0;
-            for(int i=0;i<crown.Length;i++)
-                if((crown[i]-firstHat[i]).sqrMagnitude>.014f)changed++;
-            if(changed<6)throw new System.Exception("The mirror image did not change after trying on another hat");
-            ClearFitting();
+            yield return WardrobeReview();
+            Me.x=Orbit.ShopX+1.55f;Me.z=-2.53f;
             game.tickets=5;
             Act(100);Act(101);Act(102);
             if(Me.inventory!=7 || Me.perks!=0 || game.shields!=0)throw new System.Exception("Inventory activation");

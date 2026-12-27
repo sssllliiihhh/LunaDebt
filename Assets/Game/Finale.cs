@@ -123,6 +123,8 @@ namespace Luna
                 bool show=i!=seat && game.team[i]!=null;
                 actors[i].gameObject.SetActive(show);
                 if(!show)continue;
+                DressGuest(i,game.team[i]);
+                leftArms[i].localRotation=Quaternion.Euler(0,0,-120*Mathf.Clamp01(drop*3));
                 int side=i%2==0?-1:1;
                 actors[i].SetPositionAndRotation(Skyline+new Vector3(side*(1.42f+.37f*(i/2)),-fall,1.74f-i/2*1.1f),Quaternion.Euler(-drop*31,-side*39,0));
                 arms[i].localRotation=Quaternion.Euler(0,0,135*Mathf.Clamp01(drop*3));

@@ -270,7 +270,7 @@ namespace Luna
                 else if(!Inside)
                 {
                     string hint=game.route==Stop.Home?"Магазин слева от дома   •   Лимузин во дворе":game.route==Stop.Entrance?"Пройдите к лифту":"Сядьте в лимузин у выхода";
-                    if(game.AtShop(Me))hint="Одежда слева   •   Зеркало прямо   •   Снаряжение справа";
+                    if(game.AtShop(Me))hint="Одежда слева   •   Снаряжение справа";
                     if(game.boarding>0)hint="Отправление через "+Mathf.CeilToInt(game.boarding)+" с   •   "+game.Boarded+" / "+game.Count;
                     else if(Me.seated)hint="В машине   •   Ждём команду";
                     int resident=game.NearResident(Me);
@@ -284,8 +284,11 @@ namespace Luna
                         }
                         else hint=r.plan==1?"Отправился в казино":r.time<10?"Пошёл в магазин":"Вернулся с бутылкой";
                     }
-                    Rounded(mid-227,473,454,40,10,navy);
-                    Text(mid-225,473,450,40,hint,16,gold);
+                    if(fittingPiece<0)
+                    {
+                        Rounded(mid-227,473,454,40,10,navy);
+                        Text(mid-225,473,450,40,hint,16,gold);
+                    }
                     if(game.AtShopCounter(Me) && fittingPiece<0 && Btn(mid-144,410,288,(Application.isMobilePlatform?"":"E   /   ")+"СНАРЯЖЕНИЕ",teal,45))
                         shopOpen=true;
                     DrawFittingControls(mid);
@@ -437,7 +440,7 @@ namespace Luna
             }
             if(id>=Orbit.Goods.Length)
             {
-                int piece=id-Orbit.Goods.Length,kind=piece/3,tone=StyleColors[piece%3];
+                int piece=id-Orbit.Goods.Length,kind=Orbit.ClothingCategory(piece),tone=StyleColors[Orbit.ClothingStyle(piece)-1];
                 switch(kind)
                 {
                     case 0: Poly(tone,29,76,34,45,49,39,80,39,95,47,100,76);Line(20,79,107,79,9,light);break;

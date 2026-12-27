@@ -12,6 +12,58 @@ namespace Luna
         Material mirrorMaterial;
         Transform[] fittingPieces;
         int fittingSeat=-1;
+        readonly Transform[] mirrorGloves=new Transform[2],mirrorShoulders=new Transform[2],mirrorFeet=new Transform[2];
+        readonly MeshFilter[] mirrorCuffs=new MeshFilter[2],mirrorSleeves=new MeshFilter[2];
+        Transform mirrorLips,mirrorMouth;
+
+        void FitReflection()
+        {
+            for(int i=0;i<2;i++)
+            {
+                var arm=i==0?leftArms[seat]:arms[seat];
+                var shoulder=mirrorShoulders[i]=fittingModel.GetChild(arm.GetSiblingIndex());
+                shoulder.GetChild(0).gameObject.SetActive(false);
+                mirrorSleeves[i]=shoulder.GetComponent<MeshFilter>();
+                mirrorFeet[i]=fittingModel.GetChild(boots[seat*2+i].GetSiblingIndex());
+                var glove=mirrorGloves[i]=Instantiate(gloves[i],fittingModel,false);
+                mirrorCuffs[i]=glove.GetChild(wristFabric[i].transform.GetSiblingIndex()).GetComponent<MeshFilter>();
+            }
+            mirrorMouth=fittingModel.GetChild(mouths[seat].GetSiblingIndex());
+            mirrorLips=fittingModel.GetChild(resting[seat].GetSiblingIndex());
+        }
+
+        void ReflectPose(Vector3 feet)
+        {
+            // Work in the player's upright frame. The mirrored parent provides the plane reflection.
+            Quaternion local=Quaternion.Euler(0,-yaw,0);
+            for(int i=0;i<2;i++)
+            {
+                var hand=mirrorGloves[i];
+                hand.localPosition=local*(gloves[i].position-feet);
+                hand.localRotation=local*gloves[i].rotation;
+                hand.localScale=gloves[i].localScale;
+                for(int j=0;j<5;j++)
+                {
+                    var digit=hand.GetChild(digitsRig[i,j].GetSiblingIndex());
+                    digit.localRotation=digitsRig[i,j].localRotation;
+                    digit.GetChild(0).localRotation=tipsRig[i,j].localRotation;
+                }
+                if(mirrorCuffs[i].sharedMesh!=cuffs[currentCut])
+                    mirrorCuffs[i].sharedMesh=cuffs[currentCut];
+                if(mirrorSleeves[i].sharedMesh!=upperSleeves[currentCut])
+                    mirrorSleeves[i].sharedMesh=upperSleeves[currentCut];
+                var shoulder=mirrorShoulders[i];
+                var elbow=hand.localPosition-hand.localRotation*Vector3.forward*(218*hand.localScale.z);
+                Vector3 reach=elbow-shoulder.localPosition;
+                shoulder.localRotation=Quaternion.FromToRotation(Vector3.down,reach);
+                shoulder.localScale=new Vector3(1,reach.magnitude/.25f,1);
+                mirrorFeet[i].localRotation=Quaternion.Euler((i==0?27:-27)*Mathf.Sin(stride)*pad.magnitude,0,0);
+            }
+            mirrorMouth.gameObject.SetActive(mouths[seat].gameObject.activeSelf);
+            mirrorLips.gameObject.SetActive(resting[seat].gameObject.activeSelf);
+            mirrorMouth.localPosition=mouths[seat].localPosition;
+            mirrorMouth.localScale=mouths[seat].localScale;
+        }
 
         void ClearFitting()
         {
@@ -42,30 +94,47 @@ namespace Luna
             mirrorMaterial.SetVector("_MirrorSize",new Vector4(MirrorWidth*.5f,MirrorHeight*.5f,0,0));
             Inscription(shop,"ПРИМЕРОЧНАЯ",p+new Vector3(0,1.48f,.034f),.162f,Gold).transform.localRotation=Quaternion.Euler(0,180,0);
 
-            float[] heights={1.86f,1.86f,1.43f,1.24f,1.0f,.83f,1.51f};
             var racks=new Hall();
-            for(int n=0;n<3;n++)
-                racks.Box(P(-2.68f,.64f+n*.47f,-1.21f),.51f,.051f,4.29f,Gold);
-            MeshObject("Fitting displays",racks,shop);
+            for(int n=0;n<4;n++)
+            {
+                float y=.48f+n*.47f;
+                racks.Box(P(-2.69f,y,-1.51f),.51f,.048f,4.83f,0x47273b);
+                racks.Box(P(-2.429f,y,-1.51f),.02f,.025f,4.83f,Gold);
+            }
+
             for(int cat=0;cat<ClothingKinds.Length;cat++)
             {
-                float z=-3.08f+.616f*cat;
-                var label=Inscription(shop,ClothingKinds[cat],new Vector3(-2.39f,2.32f,z),.104f,Gold);
+                float z=-3.61f+.6f*(cat>Orbit.SuitCategory?cat+1:cat);
+                bool suit=cat==Orbit.SuitCategory;
+                var label=Inscription(shop,ClothingKinds[cat],new Vector3(-2.39f,2.53f,z+(suit?.3f:0)),.103f,Gold);
                 label.transform.localRotation=Quaternion.Euler(0,-90,0);
-                for(int style=0;style<3;style++)
+                for(int style=0;style<ClothingNames[cat].Length;style++)
                 {
-                    int piece=cat*3+style;
-                    var slot=new Vector3(-2.53f,.81f+style*.47f,z);
-                    var sample=new GameObject(ClothingNames[cat][style]);
-                    sample.transform.SetParent(shop,false);
-                    sample.transform.localRotation=Quaternion.Euler(0,90,0);
-                    sample.transform.localScale=Vector3.one*.43f;
-                    sample.transform.localPosition=slot-Vector3.up*(heights[cat]*.43f)-Vector3.right*.09f;
-                    sample.AddComponent<MeshFilter>().sharedMesh=outfits[0,piece].GetComponent<MeshFilter>().sharedMesh;
-                    sample.AddComponent<MeshRenderer>().sharedMaterial=velvet;
+                    int piece=Orbit.ClothingId(cat,style+1);
+                    int row=suit?style%3+1:style;
+                    var slot=new Vector3(-2.57f,.708f+row*.47f,z+(suit && style>=3?.6f:0));
+                    var mesh=outfits[0,piece].GetComponent<MeshFilter>().sharedMesh;
+                    var sample=MeshObject(PieceName(piece),mesh,shop);
+                    sample.localRotation=Quaternion.Euler(0,90,0);
+                    var size=mesh.bounds.size;
+                    float scale=Mathf.Min(1.7f,Mathf.Min(.43f/Mathf.Max(size.x,size.z),.338f/size.y));
+                    sample.localScale=Vector3.one*scale;
+                    sample.localPosition=slot-sample.localRotation*mesh.bounds.center*scale;
+                    float baseY=.508f+row*.47f;
+                    float stand=.2f-size.y*scale*.5f;
+                    racks.Ring(P(-2.57f,baseY,z+(suit && style>=3?.6f:0)),.127f,0,.017f,0xc5986a,16);
+                    if(cat==2 || cat==3 || cat==6)
+                    {
+                        float support=slot.x-size.z*scale*.5f-.035f;
+                        racks.Box(P(support,baseY+.102f,slot.z),.021f,.203f,.025f,Gold);
+                        racks.Box(P(support,slot.y,slot.z),.025f,.233f,.466f,cat==2?0xca9574:0x233349);
+                        racks.Box(P(support+.012f,slot.y+.118f,slot.z),.013f,.012f,.463f,Gold);
+                    }
+                    else racks.Box(P(-2.576f,baseY+stand*.5f+.02f,slot.z),.02f,stand+.04f,.024f,Gold);
                     clothingSpots[piece]=shop.TransformPoint(slot);
                 }
             }
+            MeshObject("Fitting displays",racks,shop);
         }
 
         int ClothingAtRay(Ray ray)
@@ -77,7 +146,7 @@ namespace Luna
             {
                 Vector3 offset=clothingSpots[i]-ray.origin;
                 float depth=Vector3.Dot(offset,ray.direction);
-                if(depth<.15f || depth>2.35f)continue;
+                if(depth<.15f || depth>2.95f)continue;
                 float gap=(offset-depth*ray.direction).sqrMagnitude;
                 if(gap<error){best=i;error=gap;}
             }
@@ -89,8 +158,7 @@ namespace Luna
         void TryClothing(int piece)
         {
             if(!game.AtShop(Me) || piece<0 || piece>=Orbit.WardrobePieces)return;
-            int shift=2*(piece/3);
-            trialMask|=3<<shift;
+            trialMask|=Orbit.StyleMask(Orbit.ClothingCategory(piece));
             trialOutfit=Orbit.TryOn(trialOutfit,piece);
             fittingPiece=piece;
         }
@@ -107,7 +175,7 @@ namespace Luna
                 if(tapped>=0){TryClothing(tapped);ev.Use();}
             }
             int target=LookAtClothing();
-            if(target>=0 && Btn(mid-156,315,312,"ПРИМЕРИТЬ  "+ClothingNames[target/3][target%3],teal,41))
+            if(target>=0 && Btn(mid-156,315,312,"ПРИМЕРИТЬ  "+PieceName(target),teal,41))
                 TryClothing(target);
 
             bool mirrorNearby=Me.z<Orbit.ShopBack+3.15f && Mathf.Abs(Me.x-Orbit.ShopX)<1.1f;
@@ -123,28 +191,32 @@ namespace Luna
             if(fittingPiece<0)return;
             int piece=fittingPiece;
             bool owned=(Me.clothesOwned&(1<<piece))!=0;
-            bool worn=((Me.outfit>>(2*(piece/3)))&3)==piece%3+1;
+            bool worn=Orbit.WornStyle(Me.outfit,Orbit.ClothingCategory(piece))==Orbit.ClothingStyle(piece);
             int price=Orbit.ClothingPrice(piece);
-            Rounded(mid-223,372,446,91,12,navy);
-            Text(mid-213,376,426,34,"ПРИМЕРКА  ·  "+ClothingNames[piece/3][piece%3],15,gold);
-            if(Btn(mid-211,414,124,"СБРОСИТЬ",tile,36))ClearFitting();
+            Rounded(mid-223,430,446,91,12,navy);
+            Text(mid-213,434,426,34,"ПРИМЕРКА  ·  "+PieceName(piece),15,gold);
+            if(Btn(mid-211,472,124,"СБРОСИТЬ",tile,36))ClearFitting();
             if(mirrorNearby || game.AtShopCounter(Me))
             {
                 string action=owned?(worn?"СНЯТЬ":"НАДЕТЬ"):"КУПИТЬ  /  "+price+" Б.";
                 if(owned || game.tickets>=price)
                 {
-                    if(Btn(mid-77,414,283,action,teal,36))
+                    if(Btn(mid-77,472,283,action,teal,36))
                     {
                         Act(140+piece);
-                        trialMask&=~(3<<(2*(piece/3)));
+                        trialMask&=~Orbit.StyleMask(Orbit.ClothingCategory(piece));
                         fittingPiece=-1;
                         for(int cat=0;cat<7;cat++)
-                            if((trialMask&(3<<(2*cat)))!=0){fittingPiece=cat*3+((trialOutfit>>(2*cat))&3)-1;break;}
+                            if((trialMask&Orbit.StyleMask(cat))!=0)
+                            {
+                                fittingPiece=Orbit.ClothingId(cat,Orbit.WornStyle(trialOutfit,cat));
+                                break;
+                            }
                     }
                 }
-                else Text(mid-72,414,278,36,"Нужно билетов  "+price,15,muted);
+                else Text(mid-72,472,278,36,"Нужно билетов  "+price,15,muted);
             }
-            else Text(mid-79,414,290,36,"Подойдите к зеркалу у задней стены",13,cream);
+            else Text(mid-79,472,290,36,"Подойдите к зеркалу у задней стены",13,cream);
         }
 
         void LateUpdate()
@@ -152,7 +224,7 @@ namespace Luna
             bool inShop=!menu && Me!=null && game.AtShop(Me);
             if(!inShop && fittingWasInShop)ClearFitting();
             fittingWasInShop=inShop;
-            if(menu || Me==null || game.route!=Orbit.Stop.Home || mirrorGlass==null || watch>=0)
+            if(menu || Me==null || game.phase!=1 || currentCut<0 || game.route!=Orbit.Stop.Home || mirrorGlass==null || watch>=0)
             {
                 if(fittingModel!=null && fittingModel.gameObject.activeSelf)fittingModel.gameObject.SetActive(false);
                 return;
@@ -174,15 +246,17 @@ namespace Luna
                 fittingPieces=new Transform[OutfitMeshes];
                 for(int i=0;i<fittingPieces.Length;i++)
                     fittingPieces[i]=fittingModel.GetChild(outfits[seat,i].GetSiblingIndex());
+                FitReflection();
                 foreach(var mesh in fittingModel.GetComponentsInChildren<MeshRenderer>(true))
                     mesh.sharedMaterial=mirrorMaterial;
                 fittingSeat=seat;
             }
 
-            int preview=(Me.outfit&~trialMask)|(trialOutfit&trialMask);
+            ReflectPose(position);
+            int preview=PreviewLook;
             for(int i=0;i<fittingPieces.Length;i++)
             {
-                bool visible=Orbit.OutfitVisible(preview,Me.dye,i);
+                bool visible=ShowPiece(preview,Me.dye,i);
                 if(fittingPieces[i].gameObject.activeSelf!=visible)fittingPieces[i].gameObject.SetActive(visible);
             }
             position.z=pane.z-distance;

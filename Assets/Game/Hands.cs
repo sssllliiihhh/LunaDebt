@@ -10,7 +10,7 @@ namespace Luna
         Transform hands;
         readonly Transform[] gloves=new Transform[2];
         readonly Transform[,] digitsRig=new Transform[2,5], tipsRig=new Transform[2,5];
-        float handTap=-10, stride, tableBlend;
+        float handTap=-10, stride, tableBlend, fittingBlend;
         Vector3 touchPoint;
         int tapSide;
         const int Leather=0x49465c;
@@ -53,8 +53,79 @@ namespace Luna
             h.Ring(center+U*10,2,0,1,Gold,10);
         }
 
+        readonly Mesh[] cuffs=new Mesh[7],upperSleeves=new Mesh[7],relaxedHands=new Mesh[2];
+        readonly MeshFilter[] wristFabric=new MeshFilter[2],armFabric=new MeshFilter[12],forearmFabric=new MeshFilter[12];
+        readonly Transform[] leftArms=new Transform[6];
+        int currentCut=-1;
+
+        void BuildSleeves()
+        {
+            for(int cut=0;cut<Cloth.Length;cut++)
+            {
+                var arm=new Hall();
+                Cut(arm,Sleeve[cut],(-.283f,.045f,.049f),(-.24f,.073f,.072f),
+                    (-.034f,.09f,.102f),(.032f,.075f,.083f),(.056f,.045f,.065f));
+                upperSleeves[cut]=MakeMesh(arm);
+                var cuff=new Hall();
+                Sew(cuff,Sleeve[cut],(-248,0,0,0),(-226,69,66,0),(-184,67,59,0),
+                    (-62,49,43,0),(-45,48,41,0),(-39,38,30,0));
+                Sew(cuff,cut==5?Facing[cut]:Pearl,(-42,41,32,0),(-36,42,33,0),(-30,42,33,0),(-28,34,26,0));
+                if(cut==2 || cut==5 || cut==4)
+                {
+                    Sew(cuff,cut==2?Gold:Facing[cut],(-85,54,47,0),(-71,52,46,0));
+                    if(cut==2)Sew(cuff,Gold,(-66,51,45,0),(-59,51,44,0));
+                    if(cut==4)cuff.Box(P(0,48,-78),22,5,20,Gold);
+                }
+                if(cut==3 || cut==6)
+                    for(int n=0;n<3;n++)cuff.Ring(P(0,43+2*n,-64-13*n),5,0,4,Facing[cut],10);
+                cuffs[cut]=MakeMesh(cuff);
+            }
+        }
+
+        // The remote players use a single draw per glove baked from the first-person joints.
+        Mesh RelaxedGlove(int i)
+        {
+            var root=gloves[i];
+            var filters=root.GetComponentsInChildren<MeshFilter>();
+            var parts=new CombineInstance[filters.Length];
+            for(int k=0;k<parts.Length;k++)
+            {
+                parts[k].mesh=filters[k].sharedMesh;
+                parts[k].transform=root.worldToLocalMatrix*filters[k].transform.localToWorldMatrix;
+            }
+            var mesh=new Mesh();
+            mesh.CombineMeshes(parts);
+            return mesh;
+        }
+
+        void BuildArm(int id,int i)
+        {
+            int side=i*2-1,n=id*2+i;
+            var shoulder=MeshObject("Shoulder",upperSleeves[0],actors[id]);
+            shoulder.localPosition=new Vector3(side*.291f,1.03f,0);
+            shoulder.localRotation=Quaternion.Euler(0,0,side*9);
+            if(i==0)leftArms[id]=shoulder;else arms[id]=shoulder;
+            armFabric[n]=shoulder.GetComponent<MeshFilter>();
+            var wrist=MeshObject("Glove",relaxedHands[i],shoulder);
+            wrist.localScale=Vector3.one*.00116f;
+            wrist.localRotation=Quaternion.Euler(72,0,-side*48);
+            wrist.localPosition=Vector3.down*.242f+wrist.localRotation*Vector3.forward*.25f;
+            forearmFabric[n]=MeshObject("Cuff",cuffs[0],wrist).GetComponent<MeshFilter>();
+        }
+
+        void DressArms(int id,int cut)
+        {
+            for(int n=id*2;n<id*2+2;n++)
+            {
+                if(armFabric[n].sharedMesh==upperSleeves[cut])continue;
+                armFabric[n].sharedMesh=upperSleeves[cut];
+                forearmFabric[n].sharedMesh=cuffs[cut];
+            }
+        }
+
         void BuildHands()
         {
+            BuildSleeves();
             hands=new GameObject("First person").transform;
             hands.SetParent(cam.transform,false);
             float[] lengths={78,84,77,62,62};
@@ -62,8 +133,6 @@ namespace Luna
             {
                 float side=i*2-1;
                 var h=new Hall();
-                Sew(h,0x60213c,(-230,60,50,0),(-57,46,39,0),(-41,45,37,0),(-39,38,30,0));
-                Sew(h,0xffe2ae,(-42,41,32,0),(-36,42,33,0),(-30,42,33,0),(-28,34,26,0));
                 Sew(h,Leather,(-37,37,29,0),(0,35,25,0),(27,42,24,-1),(63,47,21,0),(83,46,17,1),(94,37,10,0),(96,0,0,0));
                 Sew(h,0x211e32,(-6,37,27,0),(0,37,27,0),(3,36,26,0));
                 Sew(h,Gold,(-2,37.4f,27.6f,0),(0,37.4f,27.6f,0));
@@ -100,7 +169,12 @@ namespace Luna
                         (end-8,radius*.79f,radius*.74f,-3),(end-3,radius*.59f,radius*.53f,-5),(end,0,0,-6));
                     var tip=tipsRig[i,j]=MeshObject("Fingertip",tipArt,root);
                     tip.localPosition=Vector3.forward*joint;
+                    root.localRotation=thumb?Quaternion.Euler(6,-side*48,side*28):
+                        Quaternion.Euler(14+j*4,side*(j-1.5f)*5,0);
+                    tip.localRotation=thumb?Quaternion.Euler(10,side*19,0):Quaternion.Euler(24+4*j,0,0);
                 }
+                relaxedHands[i]=RelaxedGlove(i);
+                wristFabric[i]=MeshObject("Cuff",cuffs[0],gloves[i]).GetComponent<MeshFilter>();
             }
         }
 
@@ -113,7 +187,16 @@ namespace Luna
 
         void AnimateHands(bool focused,float speed)
         {
+            int look=watch>=0 && game.team[watch]!=null?game.team[watch].outfit:PreviewLook;
+            int cut=Orbit.WornStyle(look,Orbit.SuitCategory);
+            if(currentCut!=cut)
+            {
+                currentCut=cut;
+                foreach(var fabric in wristFabric)fabric.sharedMesh=cuffs[cut];
+            }
             float unit=Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad*.5f)/.7f;
+            bool fitting=game.AtShop(Me) && watch<0;
+            fittingBlend=Mathf.MoveTowards(fittingBlend,fitting?1:0,Time.deltaTime*4);
             stride+=Time.deltaTime*speed*9;
             tableBlend=Mathf.MoveTowards(tableBlend,focused?1:0,Time.deltaTime*6);
             float t=(Time.time-handTap)/.32f;
@@ -128,7 +211,9 @@ namespace Luna
                 float x=Mathf.Lerp(.351f,.433f,tableBlend)*Mathf.Min(1,cam.aspect/1.78f);
                 float breath=Mathf.Sin(Time.time*2.4f+i*.7f);
                 var rest=new Vector3(s*x*unit,unit*(-.229f-.047f*tableBlend+.012f*swing+.003f*breath),.425f+.016f*swing);
-                glove.localRotation=Quaternion.Euler(-36+5*swing-9*press+breath,-s*(5+14*press),s*(29-24*press));
+                rest+=new Vector3(s*.094f*unit*Mathf.Min(1,cam.aspect/1.78f),-.102f*unit,.206f)*fittingBlend;
+                glove.localRotation=Quaternion.Euler(-36-12*fittingBlend+5*swing-9*press+breath,
+                    -s*(5+14*press+23*fittingBlend),s*(29-24*press+14*fittingBlend));
                 for(int j=0;j<5;j++)
                 {
                     float bend=j==0?-press*12:press*30;
