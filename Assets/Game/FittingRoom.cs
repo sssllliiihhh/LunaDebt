@@ -23,7 +23,6 @@ namespace Luna
         {
             var p=new Vector3(0,1.43f,Orbit.ShopBack+.246f);
             var frame=new Hall();
-            frame.Box(P(0,0,-.033f),MirrorWidth+.18f,MirrorHeight+.18f,.08f,Ink);
             foreach(int side in new[]{-1,1})
             {
                 frame.Box(P(side*(MirrorWidth*.5f+.022f),0,.013f),.058f,MirrorHeight+.07f,.052f,Gold);
