@@ -123,6 +123,17 @@ static class Network
                 for(int frame=0;frame<300;frame++){o=Next();if(o.route==stop)return;}
                 throw new Exception("Travel failed "+o.route);
             }
+            clients[1].Action(90,0);
+            clients[2].Action(92,0);
+            for(int i=0;i<30;i++)
+            {
+                o=Next();
+                if(o.team[1].gesture>0 && o.team[2].gesture>0)break;
+            }
+            if(o.team[1].pose!=0 || o.team[2].pose!=2 || o.team[1].gesture<=0 ||
+               o.team[2].gesture<=0 || o.team[3].gesture>0)
+                throw new Exception("Gesture replication");
+            Console.WriteLine("PASS concurrent wave and dance received by a third client");
             Walk(0,0,4);
             clients[0].Send(3,new byte[]{80,0});
             WaitFor(Orbit.Stop.Outbound);WaitFor(Orbit.Stop.Entrance);

@@ -140,6 +140,33 @@ namespace Luna
                     }
                 }
             }
+            // Exercise the same actions as the HUD and check the reflection after LateUpdate.
+            Vector3 idle=mirrorGloves[1].position;
+            var front=fittingModel.rotation;
+            Act(90);
+            yield return SaveFrame("Mirror-Hello",.38f);
+            Vector3 wave=mirrorGloves[1].position;
+            if(wave.y<idle.y+.08f || Quaternion.Angle(front,fittingModel.rotation)>1)
+                throw new System.Exception("Greeting failed to raise the right hand in the mirror");
+            yield return SaveFrame("Mirror-Hello-Return",.23f);
+            if(Vector3.Distance(wave,mirrorGloves[1].position)<.05f)
+                throw new System.Exception("Reflected hand did not wave");
+            Act(92);
+            yield return SaveFrame("Mirror-Dance",.25f);
+            if(Quaternion.Angle(front,fittingModel.rotation)<55)
+                throw new System.Exception("Reflected body did not turn");
+            for(int i=0;i<2;i++)
+            {
+                var palm=gloves[i].position;
+                palm.z=2*mirrorGlass.position.z-palm.z;
+                if(Vector3.Distance(palm,mirrorGloves[i].position)>.001f)
+                    throw new System.Exception("Hand detached during turn");
+            }
+            yield return SaveFrame("Mirror-Dance-Front",.72f);
+            yield return SaveFrame("Mirror-Idle",1.15f);
+            if(Quaternion.Angle(front,fittingModel.rotation)>1 || Vector3.Distance(idle,mirrorGloves[1].position)>.025f)
+                throw new System.Exception("Mirror did not return to idle");
+            Debug.Log("Mirror greeting and dance passed");
             ClearFitting();
             yield return SaveFrame("Wardrobe-Reset");
             Me.x=0;Me.z=-1.2f;yaw=180;pitch=12;

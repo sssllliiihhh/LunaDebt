@@ -32,10 +32,9 @@ namespace Luna
             mirrorLips=fittingModel.GetChild(resting[seat].GetSiblingIndex());
         }
 
-        void ReflectPose(Vector3 feet)
+        void ReflectPose(Vector3 feet,Quaternion local)
         {
             // Work in the player's upright frame. The mirrored parent provides the plane reflection.
-            Quaternion local=Quaternion.Euler(0,-yaw,0);
             for(int i=0;i<2;i++)
             {
                 var hand=mirrorGloves[i];
@@ -52,11 +51,7 @@ namespace Luna
                     mirrorCuffs[i].sharedMesh=cuffs[currentCut];
                 if(mirrorSleeves[i].sharedMesh!=upperSleeves[currentCut])
                     mirrorSleeves[i].sharedMesh=upperSleeves[currentCut];
-                var shoulder=mirrorShoulders[i];
-                var elbow=hand.localPosition-hand.localRotation*Vector3.forward*(218*hand.localScale.z);
-                Vector3 reach=elbow-shoulder.localPosition;
-                shoulder.localRotation=Quaternion.FromToRotation(Vector3.down,reach);
-                shoulder.localScale=new Vector3(1,reach.magnitude/.25f,1);
+                AlignSleeve(mirrorShoulders[i],hand);
                 mirrorFeet[i].localRotation=Quaternion.Euler((i==0?27:-27)*Mathf.Sin(stride)*pad.magnitude,0,0);
             }
             mirrorMouth.gameObject.SetActive(mouths[seat].gameObject.activeSelf);
@@ -252,7 +247,10 @@ namespace Luna
                 fittingSeat=seat;
             }
 
-            ReflectPose(position);
+            // Cancel the body turn when converting the live hands to local space.
+            // The reflected root then applies the turn exactly once, with reversed yaw.
+            var reflectedFacing=Quaternion.Euler(0,-yaw-new GesturePose(Me).turn,0);
+            ReflectPose(position,reflectedFacing);
             int preview=PreviewLook;
             for(int i=0;i<fittingPieces.Length;i++)
             {
@@ -260,7 +258,7 @@ namespace Luna
                 if(fittingPieces[i].gameObject.activeSelf!=visible)fittingPieces[i].gameObject.SetActive(visible);
             }
             position.z=pane.z-distance;
-            fittingModel.SetPositionAndRotation(position,Quaternion.Euler(0,-yaw,0));
+            fittingModel.SetPositionAndRotation(position,reflectedFacing);
             fittingModel.localScale=new Vector3(1,1,-1);
             if(!fittingModel.gameObject.activeSelf)fittingModel.gameObject.SetActive(true);
         }

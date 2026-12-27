@@ -644,13 +644,12 @@ namespace Luna
                 float speed = Mathf.Clamp01((target - a.position).magnitude * 6);
                 walk[i] += Time.deltaTime * speed * 11;
                 float step = Mathf.Sin(walk[i]) * speed;
-                bool emote = g.gesture > 0;
-                float beat = Mathf.Sin(Time.time * 12);
+                var pose = new GesturePose(g);
                 target.y += Mathf.Abs(step) * .06f;
                 a.position = Vector3.Lerp(a.position, target, blend);
-                a.rotation = Quaternion.Slerp(a.rotation, Quaternion.Euler(0, g.yaw + (emote && g.pose == 2 ? g.gesture * 360 : 0), 0), blend);
-                arms[i].localRotation = Quaternion.Euler(step * 28, 0, emote ? 128 + beat * 23 : 9);
-                leftArms[i].localRotation = Quaternion.Euler(-step * 28, 0, emote && g.pose==2 ? -115 + beat * 23 : -9);
+                a.rotation = Quaternion.Slerp(a.rotation, Quaternion.Euler(0, g.yaw + pose.turn, 0), blend);
+                PoseArm(arms[i],1,step,pose);
+                PoseArm(leftArms[i],-1,step,pose);
                 for (int k = 0; k < 2; k++)
                     boots[i * 2 + k].localRotation = Quaternion.Euler(step * (k == 0 ? 31 : -31), 0, 0);
             }

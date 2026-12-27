@@ -56,6 +56,7 @@ namespace Luna
         readonly Mesh[] cuffs=new Mesh[7],upperSleeves=new Mesh[7],relaxedHands=new Mesh[2];
         readonly MeshFilter[] wristFabric=new MeshFilter[2],armFabric=new MeshFilter[12],forearmFabric=new MeshFilter[12];
         readonly Transform[] leftArms=new Transform[6];
+        readonly MeshFilter[] firstPersonSleeves=new MeshFilter[2];
         int currentCut=-1;
 
         void BuildSleeves()
@@ -98,6 +99,62 @@ namespace Luna
             return mesh;
         }
 
+        // One pose for remote avatars and the local hands. Use the replicated timer
+        // so the wave and the two turns have the same phase on every client.
+        readonly struct GesturePose
+        {
+            public readonly float turn;
+            readonly float weight;
+            readonly float beat;
+            readonly bool dancing;
+
+            public GesturePose(Guest g)
+            {
+                dancing=g.pose==2;
+                float left=Mathf.Max(0,g.gesture);
+                float elapsed=2-left;
+                weight=Mathf.SmoothStep(0,1,Mathf.Min(left,elapsed)/.18f);
+                beat=Mathf.Sin(elapsed*12);
+                turn=dancing?left*360:0;
+            }
+
+            public float ArmWeight(int side)=>side>0 || dancing?weight:0;
+
+            public Quaternion Shoulder(int side)
+            {
+                float lift=dancing?(side>0?128:-115)+beat*23:129+beat*7;
+                return Quaternion.Euler(dancing?0:38,0,lift);
+            }
+
+            public Quaternion Wrist(int side)
+            {
+                if(dancing)return RestWrist(side);
+                var palm=Quaternion.AngleAxis(-beat*26,Vector3.forward)*Quaternion.Euler(-64,0,0);
+                return Quaternion.Inverse(Shoulder(side))*palm;
+            }
+        }
+
+        static Quaternion RestWrist(int side)=>Quaternion.Euler(72,0,-side*48);
+        static Vector3 WristOffset(Quaternion wrist)=>Vector3.down*.242f+wrist*Vector3.forward*.25f;
+
+        void PoseArm(Transform shoulder,int side,float step,GesturePose pose)
+        {
+            var rest=Quaternion.Euler(step*28*side,0,side*9);
+            float amount=pose.ArmWeight(side);
+            shoulder.localRotation=amount>0?Quaternion.Slerp(rest,pose.Shoulder(side),amount):rest;
+            var wrist=shoulder.GetChild(0);
+            wrist.localRotation=amount>0?Quaternion.Slerp(RestWrist(side),pose.Wrist(side),amount):RestWrist(side);
+            wrist.localPosition=WristOffset(wrist.localRotation);
+        }
+
+        static void AlignSleeve(Transform shoulder,Transform hand)
+        {
+            var elbow=hand.localPosition-hand.localRotation*Vector3.forward*(218*hand.localScale.z);
+            Vector3 reach=elbow-shoulder.localPosition;
+            shoulder.localRotation=Quaternion.FromToRotation(Vector3.down,reach);
+            shoulder.localScale=new Vector3(1,reach.magnitude/.25f,1);
+        }
+
         void BuildArm(int id,int i)
         {
             int side=i*2-1,n=id*2+i;
@@ -108,8 +165,8 @@ namespace Luna
             armFabric[n]=shoulder.GetComponent<MeshFilter>();
             var wrist=MeshObject("Glove",relaxedHands[i],shoulder);
             wrist.localScale=Vector3.one*.00116f;
-            wrist.localRotation=Quaternion.Euler(72,0,-side*48);
-            wrist.localPosition=Vector3.down*.242f+wrist.localRotation*Vector3.forward*.25f;
+            wrist.localRotation=RestWrist(side);
+            wrist.localPosition=WristOffset(wrist.localRotation);
             forearmFabric[n]=MeshObject("Cuff",cuffs[0],wrist).GetComponent<MeshFilter>();
         }
 
@@ -174,6 +231,8 @@ namespace Luna
                     tip.localRotation=thumb?Quaternion.Euler(10,side*19,0):Quaternion.Euler(24+4*j,0,0);
                 }
                 relaxedHands[i]=RelaxedGlove(i);
+                firstPersonSleeves[i]=MeshObject("Upper sleeve",upperSleeves[0],hands).GetComponent<MeshFilter>();
+                firstPersonSleeves[i].gameObject.SetActive(false);
                 wristFabric[i]=MeshObject("Cuff",cuffs[0],gloves[i]).GetComponent<MeshFilter>();
             }
         }
@@ -193,12 +252,14 @@ namespace Luna
             {
                 currentCut=cut;
                 foreach(var fabric in wristFabric)fabric.sharedMesh=cuffs[cut];
+                foreach(var sleeve in firstPersonSleeves)sleeve.sharedMesh=upperSleeves[cut];
             }
             float unit=Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad*.5f)/.7f;
             bool fitting=game.AtShop(Me) && watch<0;
             fittingBlend=Mathf.MoveTowards(fittingBlend,fitting?1:0,Time.deltaTime*4);
             stride+=Time.deltaTime*speed*9;
             tableBlend=Mathf.MoveTowards(tableBlend,focused?1:0,Time.deltaTime*6);
+            var pose=!focused && watch<0 && game.phase==1?new GesturePose(Me):default;
             float t=(Time.time-handTap)/.32f;
             for(int i=0;i<2;i++)
             {
@@ -223,6 +284,24 @@ namespace Luna
                         Quaternion.Euler(13+j*3+bend+speed*4,0,0);
                 }
                 glove.localPosition=rest;
+                int side=i*2-1;
+                float amount=pose.ArmWeight(side);
+                var sleeveRoot=firstPersonSleeves[i].transform;
+                if(sleeveRoot.gameObject.activeSelf!=(amount>0))sleeveRoot.gameObject.SetActive(amount>0);
+                if(amount>0)
+                {
+                    var shoulder=i==0?leftArms[seat]:arms[seat];
+                    var lift=pose.Shoulder(side);
+                    var wrist=pose.Wrist(side);
+                    var facing=Quaternion.Euler(0,yaw+pose.turn,0);
+                    var feet=District+new Vector3(Me.x,Me.height,Me.z);
+                    var raised=feet+facing*(shoulder.localPosition+lift*WristOffset(wrist));
+                    glove.position=Vector3.Lerp(glove.position,raised,amount);
+                    glove.rotation=Quaternion.Slerp(glove.rotation,facing*lift*wrist,amount);
+                    glove.localScale=Vector3.Lerp(glove.localScale,Vector3.one*.00116f,amount);
+                    sleeveRoot.position=feet+facing*shoulder.localPosition;
+                    AlignSleeve(sleeveRoot,glove);
+                }
                 if(press<=0)continue;
                 var target=hands.InverseTransformPoint(touchPoint);
                 if(target.z<.1f)continue;
