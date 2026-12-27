@@ -38,9 +38,23 @@ namespace Luna
         {
             foreach(var b in Blocks)
                 if(Math.Abs(x-b.x)<b.w*.5f+.52f && Math.Abs(z-b.z)<b.d*.5f+.52f)return true;
-            for(int i=0;i<Orbit.X.Length;i++)
-                if((floor==0 || Orbit.OnFloor(floor,i)) && Orbit.Dist(x,z,i)<Orbit.Radius[i])return true;
+            if(floor>=1 && floor<=6)
+            {
+                foreach(int id in Orbit.Floors[floor-1])
+                    if(InsideStation(x,z,id))return true;
+            }
+            else if(floor==0)
+            {
+                for(int id=0;id<Orbit.X.Length;id++)
+                    if(InsideStation(x,z,id))return true;
+            }
             return false;
+        }
+
+        static bool InsideStation(float x,float z,int id)
+        {
+            float dx=x-Orbit.X[id],dz=z-Orbit.Z[id],radius=Orbit.Radius[id];
+            return dx*dx+dz*dz<radius*radius;
         }
     }
 }

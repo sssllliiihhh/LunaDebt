@@ -21,6 +21,7 @@ public sealed class Hub
         public Wire link;
         public Room room;
         public int id;
+        public bool rejected;
         public float x, z, yaw, age, quiet;
     }
 
@@ -36,13 +37,19 @@ public sealed class Hub
         listener.Start();
     }
 
+    void Refuse(Peer p,Wire.Refusal reason)
+    {
+        p.rejected=true;
+        p.link.Reject(reason);
+    }
+
     void Join(Peer p, string key)
     {
         if (key == "")
         {
             if(singleRoom && rooms.Count!=0)
             {
-                p.link.Dispose();
+                Refuse(p,Wire.Refusal.AlreadyHosting);
                 return;
             }
             do
@@ -56,11 +63,8 @@ public sealed class Hub
             };
         }
 
-        if (!rooms.TryGetValue(key, out var room) || room.game.Count >= 6)
-        {
-            p.link.Dispose();
-            return;
-        }
+        if (!rooms.TryGetValue(key, out var room)){Refuse(p,Wire.Refusal.UnknownRoom);return;}
+        if (room.game.Count>=6){Refuse(p,Wire.Refusal.RoomFull);return;}
 
         p.id = room.game.Add();
         p.room = room;
@@ -69,6 +73,7 @@ public sealed class Hub
 
     void Process(Peer p, float dt)
     {
+        if(p.rejected)return;
         p.age += dt;
         p.quiet += dt;
         int audio = 0;
@@ -76,13 +81,13 @@ public sealed class Hub
         {
             if (p.room == null)
             {
-                if (b[0] != 1 || b.Length > 7)
+                if (b[0]!=1 || (b.Length!=2 && b.Length!=8) || b[1]!=Wire.Protocol)
                 {
-                    p.link.Dispose();
+                    Refuse(p,Wire.Refusal.WrongVersion);
                     return;
                 }
 
-                Join(p, Encoding.ASCII.GetString(Wire.Body(b)));
+                Join(p, Encoding.ASCII.GetString(b,2,b.Length-2));
                 if(p.room==null) return;
                 continue;
             }
@@ -96,10 +101,13 @@ public sealed class Hub
                     p.yaw = BitConverter.ToSingle(b, 9);
                     p.quiet = 0;
                     break;
-                case 7 when b.Length==1+Orbit.Fields*4:
+                case 7 when b.Length==2+Orbit.Fields*4:
                     var chips=new int[Orbit.Fields];
-                    Buffer.BlockCopy(b,1,chips,0,b.Length-1);
-                    game.Action(p.id,0,0,chips);
+                    Buffer.BlockCopy(b,2,chips,0,b.Length-2);
+                    game.Action(p.id,0,0,chips,b[1]);
+                    break;
+                case 9 when b.Length==7 && b[2]<64:
+                    game.Action(p.id,b[2],BitConverter.ToInt32(b,3),expectedTable:b[1]);
                     break;
                 case 3 when b.Length == 6:
                     game.Action(p.id,b[1],BitConverter.ToInt32(b,2));

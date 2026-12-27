@@ -495,7 +495,7 @@ namespace Luna
             Pay(g, pay, g.cards + "  /  " + g.dealer);
         }
 
-        public void Action(int id,int choice,int bet,int[] chips=null)
+        public void Action(int id,int choice,int bet,int[] chips=null,int expectedTable=-1)
         {
             var g=team[id];
             if(g==null)return;
@@ -549,7 +549,7 @@ namespace Luna
                 return;
             }
             int t = Near(g.x, g.z,level);
-            if (!Available(t) || (t == 4 && g.wait > 0))
+            if ((expectedTable>=0 && expectedTable!=t) || !Available(t) || (t == 4 && g.wait > 0))
                 return;
             if (g.stake > 0)
             {
@@ -776,6 +776,7 @@ namespace Luna
             using (var m = new MemoryStream())
             using (var w = new BinaryWriter(m))
             {
+                w.Write(Wire.Protocol);
                 WriteFloor(w);
                 w.Write(opening);w.Write(quota);
                 w.Write(tickets);
@@ -850,6 +851,7 @@ namespace Luna
         {
             using (var r = new BinaryReader(new MemoryStream(b)))
             {
+                if(r.ReadByte()!=Wire.Protocol)throw new InvalidDataException("Different multiplayer version");
                 var o = new Orbit();
                 o.ReadFloor(r);
                 o.opening=r.ReadInt32();o.quota=r.ReadInt32();

@@ -10,6 +10,8 @@ namespace Luna
         sealed class GameBoard
         {
             public Transform root, wheel, penguin;
+            public float penguinPosition;
+            public int turn=-1;
             public TextMesh title, status;
             public TextMesh[] labels;
             public Transform[] buttons;
@@ -82,7 +84,13 @@ namespace Luna
             int kind=Orbit.Kind(id);
             bool active=p.owner>=0;
             bool settled=active && p.gross>=0;
-            bool showResult=settled && time>=p.duration-.39f;
+            bool showResult=settled && time>=p.duration-.12f;
+            float reveal=settled?Mathf.Clamp01(1-(p.duration-time)/.72f):0;
+            if(v.turn!=p.turn)
+            {
+                v.turn=p.turn;
+                v.penguinPosition=0;
+            }
             v.status.text=showResult?p.dealer:kind==Orbit.IceWalk && active && p.c>0?"×"+(Orbit.BoardRate(kind,p)/100f).ToString("0.00"):"";
             if(v.wheel!=null)
             {
@@ -92,14 +100,26 @@ namespace Luna
             }
             if(v.penguin!=null)
             {
-                int step=Mathf.Clamp(p.c-1,0,7);
-                v.penguin.localPosition=BoardCell(v,step)+new Vector3(0,-.72f+.08f*Mathf.Abs(Mathf.Sin(Time.time*5)),-.08f);
+                float target=Mathf.Clamp(p.c,0,8);
+                v.penguinPosition=Mathf.MoveTowards(v.penguinPosition,target,Time.deltaTime*3.2f);
+                float step=Mathf.Max(0,v.penguinPosition-1);
+                int from=Mathf.FloorToInt(step),to=Mathf.Min(from+1,7);
+                float fraction=step-from;
+                float drop=showResult && p.dealer=="Лёд проломился"?Mathf.Clamp01((time-p.duration+.12f)*3):0;
+                v.penguin.localPosition=Vector3.Lerp(BoardCell(v,from),BoardCell(v,to),fraction)
+                    +new Vector3(0,-.62f+.22f*Mathf.Sin(fraction*Mathf.PI)-drop*.32f,-.08f);
+                v.penguin.localRotation=Quaternion.Euler(0,0,drop*68);
             }
             for(int i=0;i<v.labels.Length;i++)
             {
                 int bit=1<<i;
                 bool marked=active && (p.a&bit)!=0;
-                bool revealed=showResult && (p.b&bit)!=0;
+                int order=(i*7)%v.labels.Length;
+                bool shown=kind==Orbit.Keno?settled && reveal>=(order+.5f)/v.labels.Length:showResult;
+                bool revealed=shown && (p.b&bit)!=0;
+                float jump=0;
+                if(kind==Orbit.Keno && revealed)
+                    jump=.10f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((reveal-(order+.5f)/v.labels.Length)*5));
                 string label=(i+1).ToString();
                 if(kind==Orbit.Keno || kind==Orbit.Mines || kind==Orbit.Dragon)
                 {
@@ -129,7 +149,8 @@ namespace Luna
                 }
                 v.labels[i].text=label;
                 v.labels[i].color=Tone(revealed?(marked && kind==Orbit.Keno?Mint:Rose):marked?Gold:Ice);
-                v.buttons[i].localPosition=BoardCell(v,i)+Vector3.back*(marked?.025f:0);
+                v.buttons[i].localPosition=BoardCell(v,i)+Vector3.back*((marked?.025f:0)+jump);
+                v.buttons[i].localRotation=Quaternion.Euler(jump*220,0,0);
             }
         }
         void BoardButtons(int id,float middle,bool viewing)
@@ -142,7 +163,7 @@ namespace Luna
             if(!live && p.Busy)return;
             bool chooseAtStart=kind==Orbit.Baccarat || kind==Orbit.ColorWheel;
             string action=kind==Orbit.Keno?"РОЗЫГРЫШ":kind==Orbit.DrawPoker?"ДОБОР":"ЗАБРАТЬ";
-            if(live && Btn(middle-89,460,178,action,teal,44))Act(Orbit.Collect);
+            if(live && Btn(middle-89,460,178,action,teal,44))ActAt(id,Orbit.Collect);
             if(!live && !chooseAtStart)
             {
                 if(kind==Orbit.Mines)
@@ -151,7 +172,7 @@ namespace Luna
                     Text(middle-139,459,111,43,"МИН  "+mineCount,15,gold);
                     if(Btn(middle-27,459,40,"+",tile,43))mineCount=Mathf.Min(24,mineCount+1);
                 }
-                if(Btn(middle+25,459,158,"НАЧАТЬ",teal,43))Act(kind==Orbit.Mines?mineCount-1:0);
+                if(Btn(middle+25,459,158,"НАЧАТЬ",teal,43))ActAt(id,kind==Orbit.Mines?mineCount-1:0);
             }
             string guide=kind==Orbit.Keno?"Выберите до пяти плиток":kind==Orbit.DrawPoker?"Отметьте карты, которые хотите оставить":
                 kind==Orbit.IceWalk?"Нажмите на следующую льдину":kind==Orbit.Dragon?"Выберите плитку в текущем ряду":
@@ -172,7 +193,7 @@ namespace Luna
                 if(live || chooseAtStart)
                 {
                     Reach(v.buttons[i].position);
-                    Act(kind==Orbit.Dragon?i%3:kind==Orbit.IceWalk?0:i);
+                    ActAt(id,kind==Orbit.Dragon?i%3:kind==Orbit.IceWalk?0:i);
                     input.Use();
                 }
                 return;

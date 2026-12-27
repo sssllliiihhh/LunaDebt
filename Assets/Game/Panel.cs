@@ -166,7 +166,7 @@ namespace Luna
                 Fill(mid-213,490,426*u,5,teal);
                 return;
             }
-            if (!atTable && watch < 0 && Inside)Markers();
+            if (!atTable && watch < 0 && Inside && !mapOpen)Markers(mid);
             int sec = Mathf.Max(0, Mathf.CeilToInt(game.seconds));
             Panel(14, 12, 330, 66, teal);
             Text(20, 17, 148, 22, "ОБЩИЙ БАНК", 12, muted);
@@ -240,8 +240,8 @@ namespace Luna
                 if(Btn(width-154,348,137,"ПРЫЖОК",tile,55))Act(91);
                 int t=Inside?Orbit.Near(Me.x,Me.z,game.level):-1;
                 if(!game.Available(t))t=-1;
-                if(Inside && Btn(width-364,85,171,game.RoomName(Floor.Room(Me.x,Me.z))+"   ◇",tile,39)) mapOpen=!mapOpen;
-                if(mapOpen && !Orbit.AtElevator(Me)) DrawMap(mid);
+                if(Inside && Btn(width-364,85,171,"КАРТА   ◇",tile,39)) mapOpen=!mapOpen;
+                if(mapOpen){DrawMap(mid);return;}
                 if(t>=0 && !mapOpen && !InReach)
                 {
                     var aim=FindPad(t,cam.ViewportPointToRay(new Vector3(.5f,.5f,0)));
@@ -492,22 +492,64 @@ namespace Luna
             }
         }
 
+        int mapTarget=-1;
+        static readonly int[] mapHues={0xeeb66b,0x57cbb4,0xbb95f0,0xf48091,0xffd38b,0x82b8ff,0xeeb171};
+        int MapHue(int id)=>mapHues[Orbit.Kind(id)%mapHues.Length];
+
         void DrawMap(float mid)
         {
-            Fill(mid-217,99,434,340,navy,.98f);
-            for(int i=0;i<9;i++)
+            const float side=336, zTop=153, units=side/42;
+            float xLeft=mid-315;
+            float Mx(float x)=>xLeft+side*.5f+x*units;
+            float Mz(float z)=>zTop+side*.5f-z*units;
+            Rounded(mid-335,98,670,413,14,navy);
+            Text(mid-315,105,514,40,"ЭТАЖ "+game.level+"   /   "+Orbit.Titles[game.level-1].ToUpper(),20,gold,true);
+            if(Btn(mid+213,106,101,"ЗАКРЫТЬ",tile,36)){mapOpen=false;return;}
+            Fill(xLeft,zTop,side,side,0x34304c);
+            for(int i=-15;i<=15;i+=5)
             {
-                float x=mid-207+138*(i%3), y=117+104*(2-i/3);
-                Fill(x,y,134,98,i==Floor.Room(Me.x,Me.z)?0x643443:tile,1);
-                Text(x,y+4,134,26,game.RoomName(i),game.RoomName(i).Length>12?11:14,gold);
-                for(int j=0;j<6;j++)
-                {
-                    var g=game.team[j];
-                    if(g==null || Floor.Room(g.x,g.z)!=i)continue;
-                    float z=i<3?-15:i<6?0:15;
-                    Disc(x+67+(g.x-14*(i%3-1))*8,y+60-(g.z-z)*(z==0?3.4f:5),j==seat?7:5,j==seat?cream:colors[j],1);
-                }
+                Fill(Mx(i),zTop,1,side,0x4a4260);
+                Fill(xLeft,Mz(i),side,1,0x4a4260);
             }
+            foreach(var wall in Floor.Blocks)
+                Fill(Mx(wall.x-wall.w*.5f),Mz(wall.z+wall.d*.5f),wall.w*units,wall.d*units,0x19172b);
+            Text(Mx(-3.9f),Mz(-19.8f)-14,64,27,"ЛИФТ",13,cream);
+            bool[] listed=new bool[Orbit.Names.Length];
+            float row=156;
+            foreach(int id in Orbit.Floors[game.level-1])
+            {
+                int kind=Orbit.Kind(id);
+                float x=Mx(Orbit.X[id]),z=Mz(Orbit.Z[id]);
+                if(id==mapTarget)Disc(x,z,12,cream,.9f);
+                int tone=MapHue(id);
+                Disc(x,z,8,game.tables[id].Busy?muted:tone,1);
+                if(GUI.Button(new Rect(x-11,z-11,22,22),GUIContent.none,GUIStyle.none)){mapTarget=id;mapOpen=false;return;}
+                if(listed[kind])continue;
+                listed[kind]=true;
+                int open=0,target=id;
+                float best=float.MaxValue;
+                foreach(int option in Orbit.Floors[game.level-1])
+                {
+                    if(Orbit.Kind(option)!=kind || game.tables[option].Busy ||
+                        (Orbit.Multiplier(option)>1 && game.progress<3))continue;
+                    open++;
+                    float distance=Orbit.Dist(Me.x,Me.z,option);
+                    if(distance<best){best=distance;target=option;}
+                }
+                Disc(mid+46,row+10,4,tone,1);
+                if(Btn(mid+55,row,250,Orbit.Names[kind]+"   ·   "+open,open==0?navy:tile,20))
+                {mapTarget=target;mapOpen=false;return;}
+                row+=23;
+            }
+            for(int i=0;i<6;i++)
+            {
+                var player=game.team[i];
+                if(player==null)continue;
+                float x=Mx(player.x),z=Mz(player.z);
+                Disc(x,z,i==seat?7:5,Hall.Ink,1);
+                Disc(x,z,i==seat?4:3,i==seat?cream:colors[i],1);
+            }
+            Text(mid+35,465,286,29,"Число справа — свободные места",13,muted);
         }
 
         Texture2D circle;
@@ -529,7 +571,7 @@ namespace Luna
             GUI.color = Color.white;
         }
 
-        void Markers()
+        void Markers(float mid)
         {
             void Mark(Vector3 p, string s, int color, float w)
             {
@@ -555,6 +597,16 @@ namespace Luna
             if (game.beacon >= 0)
                 Mark(BatteryLocation + Vector3.up, "ЖЕТОН +"+game.TokenValue, gold, 139);
             int nearest=Orbit.Near(Me.x,Me.z,game.level);
+            if(mapTarget>=0 && (nearest==mapTarget || !game.Available(mapTarget)))mapTarget=-1;
+            if(mapTarget>=0)
+            {
+                Vector3 direction=Centre(mapTarget)-new Vector3(Me.x,1.09f,Me.z);
+                float heading=Mathf.DeltaAngle(yaw,Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg);
+                string arrow=Mathf.Abs(heading)<18?"↑":Mathf.Abs(heading)>155?"↓":heading>0?"→":"←";
+                Rounded(mid-136,108,272,34,8,navy);
+                Text(mid-136,108,272,34,arrow+"   "+Orbit.Names[Orbit.Kind(mapTarget)]+"   "+Mathf.RoundToInt(direction.magnitude)+" м",15,MapHue(mapTarget));
+                Mark(Centre(mapTarget)+Vector3.up*2,Orbit.Names[Orbit.Kind(mapTarget)],MapHue(mapTarget),170);
+            }
             if(game.Available(nearest)) Mark(Centre(nearest)+Vector3.up*1.85f,Orbit.Names[Orbit.Kind(nearest)],gold,138);
             for (int i = 0; i < 6; i++)
                 if (actors[i].gameObject.activeSelf)

@@ -28,9 +28,12 @@ static class Network
             if(codeText.Length!=6)throw new Exception("bad room code");
             using(var invalid=new Wire("127.0.0.1","000000"))
             {
+                if(Get(invalid,Wire.JoinRejected)[0]!=(byte)Wire.Refusal.UnknownRoom)throw new Exception("wrong refusal");
                 for(int k=0;k<100 && !invalid.closed;k++)Thread.Sleep(10);
                 if(!invalid.closed)throw new Exception("invalid room");
             }
+            using(var stale=new Wire("127.0.0.1",codeText,0))
+                if(Get(stale,Wire.JoinRejected)[0]!=(byte)Wire.Refusal.WrongVersion)throw new Exception("version refusal");
             using(var friend=new Wire("127.0.0.1",codeText))
             {
                 if(Encoding.ASCII.GetString(Get(friend,1))!="1"+codeText)throw new Exception("join");
@@ -60,6 +63,7 @@ static class Network
                 var w = clients[i] = new Wire("127.0.0.1", code);
                 if (i == 6)
                 {
+                    if(Get(w,Wire.JoinRejected)[0]!=(byte)Wire.Refusal.RoomFull)throw new Exception("capacity refusal");
                     Thread.Sleep(250);
                     if (!w.closed)
                         throw new Exception("capacity");
@@ -128,9 +132,8 @@ static class Network
             Walk(0,0,-6.3f);
             var chips=new int[Orbit.Fields];
             chips[0]=217; chips[45]=120;
-            var slip=new byte[chips.Length*4];
-            Buffer.BlockCopy(chips,0,slip,0,slip.Length);
-            clients[0].Send(7,slip);
+            clients[0].TableAction(1,0,50);
+            clients[0].Roulette(0,chips);
             for(int i=0;i<15 && o.tables[0].owner<0;i++) o=Next();
             if(!o.tables[0].Moving || o.bank!=663 || o.tables[0].chips[45]!=120) throw new Exception("in-flight state");
             for(int i=0;i<80 && o.tables[0].Moving;i++) o=Next();

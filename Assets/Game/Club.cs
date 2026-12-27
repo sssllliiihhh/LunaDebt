@@ -331,30 +331,55 @@ namespace Luna
         {
             if (wire == null)
                 return;
-            if (wire.closed || local?.error!=null || (joining && Time.realtimeSinceStartup - joinTime > 9))
-            {
-                Debug.LogWarning("LAN: "+(local?.error??wire.error));
-                Exit(!joining?"Связь с ведущим потеряна":creating?"Сервер недоступен. Проверьте порт 39714":
-                    wire.connected?"Неверный код или комната заполнена":"Проверьте IP ведущего и общую сеть Wi-Fi");
-                return;
-            }
-
+            byte[] newest=null;
             while (wire.incoming.TryDequeue(out var packet))
             {
-                if (packet[0] == 1)
+                if(packet[0]==Wire.JoinRejected && packet.Length==3)
+                {
+                    var refusal=(Wire.Refusal)packet[1];
+                    Exit(refusal==Wire.Refusal.WrongVersion?"Версии игры различаются. Обновите игру у всех":
+                        refusal==Wire.Refusal.RoomFull?"Комната заполнена":
+                        refusal==Wire.Refusal.AlreadyHosting?"Ведущий уже создал комнату":"Комната с таким кодом не найдена");
+                    return;
+                }
+                if (packet[0] == 1 && packet.Length==8)
                 {
                     seat = packet[1] - 48;
                     code = Encoding.ASCII.GetString(packet, 2, 6);
                 }
 
-                if (packet[0] == 6)
-                {
-                    game = Orbit.Read(Wire.Body(packet));
-                    joining = menu = false;
-                }
+                if (packet[0] == 6)newest=packet;
 
                 if (packet[0] >= 10 && packet[0] < 16)
                     ReceiveVoice(packet);
+            }
+
+            if (wire.closed || local?.error!=null || (joining && Time.realtimeSinceStartup - joinTime > 9))
+            {
+                Debug.LogWarning("LAN: "+(local?.error??wire.error));
+                Exit(!joining?"Связь с ведущим потеряна":creating?"Сервер недоступен. Проверьте порт 39714":
+                    wire.connected?"Проверьте код комнаты и версию игры":"Проверьте IP ведущего и общую сеть Wi-Fi");
+                return;
+            }
+
+            if(newest==null || seat<0)return;
+            if(newest.Length<2 || newest[1]!=Wire.Protocol)
+            {
+                Exit("Версии игры различаются. Обновите игру у всех");
+                return;
+            }
+            try
+            {
+                game=Orbit.Read(Wire.Body(newest));
+                joining=menu=false;
+            }
+            catch(System.IO.IOException)
+            {
+                Exit("Не удалось прочитать состояние комнаты. Проверьте версию игры");
+            }
+            catch(System.IO.InvalidDataException)
+            {
+                Exit("Состояние комнаты повреждено");
             }
         }
 
@@ -372,6 +397,12 @@ namespace Luna
                 game.Action(seat, action, stake);
             else
                 wire.Action(action,stake);
+        }
+
+        void ActAt(int table,int action)
+        {
+            if(wire==null)game.Action(seat,action,stake,expectedTable:table);
+            else wire.TableAction(table,action,stake);
         }
 
         void Interact()
@@ -493,7 +524,7 @@ namespace Luna
                 stake=Mathf.Max(20*game.Scale,game.MinBet(0));
                 ClearDraft(-1);
                 promptUntil=0;
-                mapOpen=false;
+                mapOpen=false;mapTarget=-1;
                 confirmEnd=0;
                 watch = -1;
                 atTable = false;
@@ -508,7 +539,7 @@ namespace Luna
             if (watch >= 0 && game.team[watch] == null)
                 watch = -1;
             pad = Vector2.zero;
-            if (!atTable && watch < 0)
+            if (!atTable && watch < 0 && !mapOpen)
                 Touches();
             else
                 left = right = -1;
@@ -521,10 +552,12 @@ namespace Luna
                 wire.Input(move.x, move.z, yaw);
             }
 
-            bool run=!atTable && watch<0 && (sprintButton || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+            bool run=!atTable && watch<0 && !mapOpen && (sprintButton || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
             if(run!=fast){fast=run;Act(run?93:94);}
-            if(!atTable && watch<0 && Input.GetKeyDown(KeyCode.Space))Act(91);
-            if(Input.GetKeyDown(KeyCode.E) && watch<0)Interact();
+            if(!atTable && watch<0 && !mapOpen && Input.GetKeyDown(KeyCode.Space))Act(91);
+            if(Inside && !atTable && watch<0 && Input.GetKeyDown(KeyCode.M))mapOpen=!mapOpen;
+            if(mapOpen && Input.GetKeyDown(KeyCode.Escape))mapOpen=false;
+            if(Input.GetKeyDown(KeyCode.E) && watch<0 && !mapOpen)Interact();
             var focus = watch < 0 ? Me : game.team[watch];
             float blend = 1 - Mathf.Exp(-19 * Time.deltaTime);
             int near = Inside?Orbit.Near(focus.x, focus.z,game.level):-1;

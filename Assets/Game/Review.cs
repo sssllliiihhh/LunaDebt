@@ -164,6 +164,9 @@ namespace Luna
             yield return SaveFrame("Elevator",1);
             while(game.Transit)yield return null;
             yield return SaveFrame("02-Hall");
+            mapOpen=true;
+            yield return SaveFrame("Interactive-Map");
+            mapOpen=false;
             Act(110);
             if(game.shields!=1 || Me.inventory!=6)throw new System.Exception("Shield activation");
             Me.x=game.beacon%2==0?-6:6;Me.z=(game.beacon<2?-7:7)-1.5f;

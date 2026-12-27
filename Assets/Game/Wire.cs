@@ -9,6 +9,10 @@ namespace Luna
     public sealed class Wire : IDisposable
     {
         public const int Port = 39714;
+        public const byte Protocol = 2;
+        public const byte JoinRejected = 8;
+        public enum Refusal : byte { WrongVersion=1, UnknownRoom, RoomFull, AlreadyHosting }
+        int disposed;
         readonly TcpClient socket;
         readonly BlockingCollection<byte[]> outgoing = new BlockingCollection<byte[]>(64);
         public readonly ConcurrentQueue<byte[]> incoming = new ConcurrentQueue<byte[]>();
@@ -20,14 +24,18 @@ namespace Luna
             Run();
         }
 
-        public Wire(string host, string code)
+        public Wire(string host, string code, byte version=Protocol)
         {
             socket = new TcpClient();
             Background(() =>
             {
                 socket.Connect(host, Port);
                 Run();
-                Send(1, System.Text.Encoding.ASCII.GetBytes(code));
+                var ascii=System.Text.Encoding.ASCII.GetBytes(code);
+                var request=new byte[ascii.Length+1];
+                request[0]=version;
+                Buffer.BlockCopy(ascii,0,request,1,ascii.Length);
+                Send(1,request);
             });
         }
 
@@ -79,6 +87,7 @@ namespace Luna
             {
                 foreach (var b in outgoing.GetConsumingEnumerable())
                     stream.Write(b, 0, b.Length);
+                Dispose();
             });
         }
 
@@ -109,6 +118,23 @@ namespace Luna
             Send(3,data);
         }
 
+        public void TableAction(int table,int choice,int amount)
+        {
+            var data=new byte[6];
+            data[0]=(byte)table;
+            data[1]=(byte)choice;
+            Buffer.BlockCopy(BitConverter.GetBytes(amount),0,data,2,4);
+            Send(9,data);
+        }
+
+        public void Roulette(int table,int[] chips)
+        {
+            var data=new byte[1+chips.Length*4];
+            data[0]=(byte)table;
+            Buffer.BlockCopy(chips,0,data,1,data.Length-1);
+            Send(7,data);
+        }
+
         public void Input(float x, float z, float yaw)
         {
             var b = new byte[12];
@@ -123,8 +149,15 @@ namespace Luna
             return b;
         }
 
+        public void Reject(Refusal refusal)
+        {
+            Send(JoinRejected,new[]{(byte)refusal,Protocol});
+            outgoing.CompleteAdding();
+        }
+
         public void Dispose()
         {
+            if(Interlocked.Exchange(ref disposed,1)!=0)return;
             closed = true;
             outgoing.CompleteAdding();
             socket.Close();

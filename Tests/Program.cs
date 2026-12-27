@@ -423,6 +423,29 @@ class Check
         }
         Is(peak==3);
         Console.WriteLine("PASS 450 crowd frames, three simultaneous spectators and manual pickup");
+        for(int floor=1;floor<=6;floor++)
+        {
+            // Catch isolated tables as furniture and cabinet positions change.
+            var queue=new System.Collections.Generic.Queue<(int x,int z)>();
+            var reached=new bool[81,81];
+            queue.Enqueue((40,2));reached[40,2]=true;
+            var directions=new[]{(-1,0),(1,0),(0,-1),(0,1)};
+            while(queue.Count>0)
+            {
+                var cell=queue.Dequeue();
+                foreach(var direction in directions)
+                {
+                    int x=cell.x+direction.Item1,z=cell.z+direction.Item2;
+                    if(x<0 || x>=81 || z<0 || z>=81 || reached[x,z] || Floor.Blocked(x*.5f-20,z*.5f-20,floor))continue;
+                    reached[x,z]=true;
+                    queue.Enqueue((x,z));
+                }
+            }
+            foreach(int table in Orbit.Floors[floor-1])
+                if(!reached[(int)((Orbit.X[table]+20)*2),(int)((Orbit.Z[table]+18)*2)])
+                    throw new Exception($"No route to table {table} on floor {floor}");
+        }
+        Console.WriteLine("PASS walkable routes from the elevator to every active table on all six floors");
         int kindsSeen=0;
         for(int run=0;run<30;run++)
         {
@@ -613,6 +636,10 @@ class Check
         }
 
         o.level=o.round=1;
+        g.x=Orbit.X[2];g.z=Orbit.Z[2]-2;
+        int previousBank=o.bank, previousSerial=g.serial;
+        o.Action(0,0,50,expectedTable:0);
+        Is(o.bank==previousBank && g.serial==previousSerial);
         int original = o.bank;
         o.Action(0, 81, 0);
         Is(o.bank == original);

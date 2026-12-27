@@ -201,16 +201,16 @@ namespace Luna
             if(Me.stake>0)
             {
                 if(id!=Me.table){Hint("Вернитесь к раздаче");return;}
-                if(kind==3){if(f==4)Act(4);return;}
-                if(kind==Orbit.Crash){if(f==1)Act(1);return;}
+                if(kind==3){if(f==4)ActAt(id,4);return;}
+                if(kind==Orbit.Crash){if(f==1)ActAt(id,1);return;}
                 if(f==0){Hint("Ещё карту или хватит?");return;}
                 if(f==3 && game.tables[id].free){Hint("Фрибет нельзя удвоить");return;}
                 if(f==3 && (game.level<3 || Me.cards.Length!=2 || game.Funds(Me)<Me.stake)){Hint("Удвоение с 3 этажа при двух картах");return;}
-                Act(f);return;
+                ActAt(id,f);return;
             }
             if(kind==4)
             {
-                if(game.charge<=0)Act(0);
+                if(game.charge<=0)ActAt(id,0);
                 return;
             }
             if(kind==2 && f>=52)
@@ -233,13 +233,8 @@ namespace Luna
                 {
                     if(total==0){Hint("Поставьте фишки на поле");return;}
                     if(total>game.Funds(Me)){Hint("В банке не хватает фишек");return;}
-                    if(wire==null)game.Action(seat,0,0,draft);
-                    else
-                    {
-                        var data=new byte[draft.Length*4];
-                        System.Buffer.BlockCopy(draft,0,data,0,data.Length);
-                        wire.Send(7,data);
-                    }
+                    if(wire==null)game.Action(seat,0,0,draft,id);
+                    else wire.Roulette(id,draft);
                     ClearDraft(-1);
                     return;
                 }
@@ -252,7 +247,7 @@ namespace Luna
             if(kind==1 && f!=0){Hint("Сначала нажмите «Раздать»");return;}
             if(kind==3 && f==3 && game.level<2){Hint("Дубль откроется на втором этаже");return;}
             if(stake<game.MinBet(id) || stake>Mathf.Min(game.MaxBet(id),game.Funds(Me))){Hint("Проверьте ставку");return;}
-            Act(kind==6?runner:kind==7?2*(highLowThreshold-2)+f:f);
+            ActAt(id,kind==6?runner:kind==7?2*(highLowThreshold-2)+f:f);
         }
     }
 }
